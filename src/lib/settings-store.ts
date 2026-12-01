@@ -1,4 +1,5 @@
 import type { AppSettings, DarkModeSetting, WeightUnit } from "./types";
+import { storable } from "./storage-serializer";
 
 const STORAGE_KEY = "we-go-jim-settings";
 
@@ -87,10 +88,12 @@ export function loadSettings(
 export function saveSettings(settings: AppSettings): void {
   localStorage.setItem(
     STORAGE_KEY,
-    JSON.stringify({
-      restTimerSeconds: settings.restTimerSeconds,
-      weightUnit: settings.weightUnit,
-      darkMode: settings.darkMode,
-    }),
+    JSON.stringify(
+      storable({
+        restTimerSeconds: settings.restTimerSeconds,
+        weightUnit: settings.weightUnit,
+        darkMode: settings.darkMode,
+      }),
+    ),
   );
 }

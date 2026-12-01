@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import "fake-indexeddb/auto";
 import { saveSession, listSessions } from "./session-store";
+import { computeHomeStats } from "./home-stats";
 import type { WorkoutSession } from "./types";
 
 function makeSession(overrides: Partial<WorkoutSession>): WorkoutSession {
@@ -25,22 +26,6 @@ function makeSession(overrides: Partial<WorkoutSession>): WorkoutSession {
     ],
     ...overrides,
   };
-}
-
-/**
- * Compute home stats from a list of sessions.
- * This is the logic that App.svelte should run on mount.
- */
-function computeHomeStats(sessions: WorkoutSession[]) {
-  const completed = sessions.filter((s) => s.endedAt !== null);
-  const workoutCount = completed.length;
-  const activeMinutes = completed.reduce((total, s) => {
-    const durationMs =
-      new Date(s.endedAt!).getTime() - new Date(s.startedAt).getTime();
-    return total + Math.round(durationMs / 60000);
-  }, 0);
-  const lastWorkout = completed.length > 0 ? completed[0] : null; // listSessions returns newest first
-  return { workoutCount, activeMinutes, lastWorkout };
 }
 
 describe("home-stats computation from IndexedDB", () => {
@@ -189,7 +174,7 @@ describe("BUG: App.svelte does not wire stats from IndexedDB", () => {
 
     // Now run the logic that SHOULD be there — proving we can fix it
     const completed = sessions.filter((s) => s.endedAt !== null);
-    lastWorkout = completed.length > 0 ? completed[0] : null;
+    lastWorkout = completed.length > 0 ? completed[0]! : null;
     expect(lastWorkout).not.toBeNull();
     expect(lastWorkout!.name).toBe("Morning Push");
   });

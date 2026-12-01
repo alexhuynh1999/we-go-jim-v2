@@ -1,86 +1,35 @@
 import type { WorkoutSession, WorkoutTemplate, ExerciseSet } from "./types";
 import { getHeaviestSet } from "./heaviest-set";
+import { createIndexedDBRepository } from "./indexeddb-repository";
 import {
   openDB,
-  getStore,
   STORE_SESSIONS,
   STORE_TEMPLATES,
   STORE_CUSTOM_EXERCISES,
   STORE_EXERCISE_META,
 } from "./db";
 
+const sessionRepo = createIndexedDBRepository<WorkoutSession>(STORE_SESSIONS);
+const templateRepo = createIndexedDBRepository<WorkoutTemplate>(STORE_TEMPLATES);
+
 // ─── Session operations ───
 
 export async function saveSession(session: WorkoutSession): Promise<void> {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const store = getStore(db, STORE_SESSIONS, "readwrite");
-    const request = store.put(session);
-    request.onsuccess = () => {
-      db.close();
-      resolve();
-    };
-    request.onerror = () => {
-      db.close();
-      reject(request.error);
-    };
-  });
+  return sessionRepo.put(session);
 }
 
 export async function loadSession(
   id: string,
 ): Promise<WorkoutSession | null> {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const store = getStore(db, STORE_SESSIONS);
-    const request = store.get(id);
-    request.onsuccess = () => {
-      db.close();
-      resolve((request.result as WorkoutSession) ?? null);
-    };
-    request.onerror = () => {
-      db.close();
-      reject(request.error);
-    };
-  });
+  return sessionRepo.get(id);
 }
 
 export async function listSessions(): Promise<WorkoutSession[]> {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const store = getStore(db, STORE_SESSIONS);
-    const index = store.index("startedAt");
-    const request = index.getAll();
-
-    request.onsuccess = () => {
-      db.close();
-      // Sort descending by startedAt (most recent first)
-      const sessions = (request.result as WorkoutSession[]).sort(
-        (a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime(),
-      );
-      resolve(sessions);
-    };
-    request.onerror = () => {
-      db.close();
-      reject(request.error);
-    };
-  });
+  return sessionRepo.getAllFromIndex("startedAt", "desc");
 }
 
 export async function deleteSession(id: string): Promise<void> {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const store = getStore(db, STORE_SESSIONS, "readwrite");
-    const request = store.delete(id);
-    request.onsuccess = () => {
-      db.close();
-      resolve();
-    };
-    request.onerror = () => {
-      db.close();
-      reject(request.error);
-    };
-  });
+  return sessionRepo.delete(id);
 }
 
 // ─── Template operations ───
@@ -88,76 +37,21 @@ export async function deleteSession(id: string): Promise<void> {
 export async function saveTemplate(
   template: WorkoutTemplate,
 ): Promise<void> {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const store = getStore(db, STORE_TEMPLATES, "readwrite");
-    const request = store.put(template);
-    request.onsuccess = () => {
-      db.close();
-      resolve();
-    };
-    request.onerror = () => {
-      db.close();
-      reject(request.error);
-    };
-  });
+  return templateRepo.put(template);
 }
 
 export async function loadTemplate(
   id: string,
 ): Promise<WorkoutTemplate | null> {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const store = getStore(db, STORE_TEMPLATES);
-    const request = store.get(id);
-    request.onsuccess = () => {
-      db.close();
-      resolve((request.result as WorkoutTemplate) ?? null);
-    };
-    request.onerror = () => {
-      db.close();
-      reject(request.error);
-    };
-  });
+  return templateRepo.get(id);
 }
 
 export async function listTemplates(): Promise<WorkoutTemplate[]> {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const store = getStore(db, STORE_TEMPLATES);
-    const index = store.index("lastUsedAt");
-    const request = index.getAll();
-
-    request.onsuccess = () => {
-      db.close();
-      // Sort descending by lastUsedAt (most recently used first)
-      const templates = (request.result as WorkoutTemplate[]).sort(
-        (a, b) =>
-          new Date(b.lastUsedAt).getTime() - new Date(a.lastUsedAt).getTime(),
-      );
-      resolve(templates);
-    };
-    request.onerror = () => {
-      db.close();
-      reject(request.error);
-    };
-  });
+  return templateRepo.getAllFromIndex("lastUsedAt", "desc");
 }
 
 export async function deleteTemplate(id: string): Promise<void> {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const store = getStore(db, STORE_TEMPLATES, "readwrite");
-    const request = store.delete(id);
-    request.onsuccess = () => {
-      db.close();
-      resolve();
-    };
-    request.onerror = () => {
-      db.close();
-      reject(request.error);
-    };
-  });
+  return templateRepo.delete(id);
 }
 
 // ─── Heaviest set lookup ───

@@ -1,5 +1,6 @@
 import type { Exercise } from "./types";
 import builtinExercises from "../data/exercises.json";
+import { createIndexedDBRepository } from "./indexeddb-repository";
 import {
   openDB,
   getStore,
@@ -8,6 +9,10 @@ import {
 } from "./db";
 
 const HIDDEN_BUILTINS_KEY = "hiddenBuiltins";
+
+const customExerciseRepo = createIndexedDBRepository<Exercise>(
+  STORE_CUSTOM_EXERCISES,
+);
 
 // ─── Hidden built-in exercises ───
 
@@ -85,57 +90,21 @@ export async function unhideBuiltinExercise(id: string): Promise<void> {
  * Get all custom exercises from IndexedDB.
  */
 export async function getCustomExercises(): Promise<Exercise[]> {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const store = getStore(db, STORE_CUSTOM_EXERCISES);
-    const request = store.getAll();
-    request.onsuccess = () => {
-      db.close();
-      resolve(request.result as Exercise[]);
-    };
-    request.onerror = () => {
-      db.close();
-      reject(request.error);
-    };
-  });
+  return customExerciseRepo.getAll();
 }
 
 /**
  * Save (insert or update) a custom exercise.
  */
 export async function saveCustomExercise(exercise: Exercise): Promise<void> {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const store = getStore(db, STORE_CUSTOM_EXERCISES, "readwrite");
-    const request = store.put(exercise);
-    request.onsuccess = () => {
-      db.close();
-      resolve();
-    };
-    request.onerror = () => {
-      db.close();
-      reject(request.error);
-    };
-  });
+  return customExerciseRepo.put(exercise);
 }
 
 /**
  * Hard-delete a custom exercise. Built-in exercises should use hideBuiltinExercise instead.
  */
 export async function deleteCustomExercise(id: string): Promise<void> {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const store = getStore(db, STORE_CUSTOM_EXERCISES, "readwrite");
-    const request = store.delete(id);
-    request.onsuccess = () => {
-      db.close();
-      resolve();
-    };
-    request.onerror = () => {
-      db.close();
-      reject(request.error);
-    };
-  });
+  return customExerciseRepo.delete(id);
 }
 
 // ─── Combined catalog ───
@@ -160,9 +129,7 @@ export async function listExercises(): Promise<Exercise[]> {
 /**
  * Get a single exercise by id, checking built-ins and custom exercises.
  */
-export async function getExercise(
-  id: string,
-): Promise<Exercise | null> {
+export async function getExercise(id: string): Promise<Exercise | null> {
   // Check built-ins first
   const builtin = (builtinExercises as Exercise[]).find((e) => e.id === id);
   if (builtin) {
@@ -172,19 +139,7 @@ export async function getExercise(
   }
 
   // Check custom exercises
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const store = getStore(db, STORE_CUSTOM_EXERCISES);
-    const request = store.get(id);
-    request.onsuccess = () => {
-      db.close();
-      resolve((request.result as Exercise) ?? null);
-    };
-    request.onerror = () => {
-      db.close();
-      reject(request.error);
-    };
-  });
+  return customExerciseRepo.get(id);
 }
 
 /**
