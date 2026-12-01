@@ -12,6 +12,8 @@ type Item = {
   id: string;
   name: string;
   order: number;
+  tags?: string[];
+  nested?: { value: number };
 };
 
 describe("indexeddb-repository", () => {
@@ -136,7 +138,7 @@ describe("indexeddb-repository", () => {
   });
 
   describe("serialization", () => {
-    it("strips Proxy wrappers before writing", async () => {
+    it("strips Proxy wrappers from the top-level object before writing", async () => {
       const repo = createIndexedDBRepository<Item>(STORE_SESSIONS);
       const proxy = new Proxy(
         { id: "proxy", name: "Proxy Item", order: 1 },
@@ -145,6 +147,30 @@ describe("indexeddb-repository", () => {
       await expect(repo.put(proxy as Item)).resolves.not.toThrow();
       const item = await repo.get("proxy");
       expect(item?.name).toBe("Proxy Item");
+    });
+
+    it("strips deep, nested Proxy wrappers (Svelte $state object graphs)", async () => {
+      const repo = createIndexedDBRepository<Item>(STORE_SESSIONS);
+      const plain: Item = {
+        id: "deep-proxy",
+        name: "Deep Proxy Item",
+        order: 2,
+        tags: ["a", "b"],
+        nested: { value: 42 },
+      };
+      const proxy = new Proxy(
+        {
+          ...plain,
+          tags: new Proxy(plain.tags!, {}),
+          nested: new Proxy(plain.nested!, {}),
+        },
+        {},
+      );
+
+      await expect(repo.put(proxy)).resolves.not.toThrow();
+
+      const item = await repo.get("deep-proxy");
+      expect(item).toEqual(plain);
     });
   });
 });
