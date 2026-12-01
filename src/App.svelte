@@ -544,16 +544,19 @@
     flex-direction: column;
     min-height: 100dvh;
     position: relative;
+    /* Home-indicator inset, resolved once so the tab bar and the content it
+       must clear stay in lockstep. env() has to sit inside calc()/max():
+       as a bare fallback value it is ignored by every engine that supports
+       env(), yielding 0. */
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
   }
 
   .main-content {
     flex: 1;
     overflow-y: auto;
-    /* Clear the fixed tab bar (56px content + 1px border) with ~15px of
-       breathing room, then add the device's home-indicator inset.
-       env() must live inside calc(): used as a bare fallback value it is
-       ignored by every engine that supports env(), yielding 0 padding. */
-    padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+    /* The tab bar is 57px (56px content + 1px border) plus its 10px gap;
+       add ~5px so content never hides behind it, then the device inset. */
+    padding-bottom: calc(72px + var(--safe-bottom));
     padding-top: env(safe-area-inset-top, 0px);
   }
 
@@ -562,9 +565,9 @@
     background: var(--surface, #fcf9f8);
     border-top: 1px solid var(--outline-variant, #c3c8c1);
     /* 10px minimum gap above the bottom edge on flat devices; on notched
-       iPhones the 34px home-indicator inset is added, keeping the icons
-       tappable above the gesture bar. */
-    padding: 4px env(safe-area-inset-right, 0) calc(10px + env(safe-area-inset-bottom, 0px)) env(safe-area-inset-left, 0);
+       iPhones the 34px home-indicator inset is added via --safe-bottom,
+       keeping the icons tappable above the gesture bar. */
+    padding: 4px env(safe-area-inset-right, 0) calc(10px + var(--safe-bottom)) env(safe-area-inset-left, 0);
     position: fixed;
     bottom: 0;
     left: 0;
