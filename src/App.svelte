@@ -13,11 +13,19 @@
   import ExercisePickerInline from "./lib/ExercisePickerInline.svelte";
   import { sessionReducer } from "./lib/session-machine.js";
   import { saveSession, listSessions, deleteSession, saveTemplate } from "./lib/session-store.js";
+  import { createSessionPersistence } from "./lib/session-persistence.js";
+  import { computeHomeStats } from "./lib/home-stats.js";
   import type { WorkoutSession, SessionExercise, Exercise, SessionMachineState, WorkoutTemplate, TemplateExercise } from "./lib/types.js";
   import type { Field, Equipment, MuscleGroup } from "./lib/types.js";
   import TemplateBuilder from "./lib/TemplateBuilder.svelte";
   import TemplatePreview from "./lib/TemplatePreview.svelte";
   import { getExercise } from "./lib/exercise-store.js";
+
+  const sessionPersistence = createSessionPersistence({
+    saveSession,
+    deleteSession,
+    listSessions,
+  });
 
   const tabs = [
     { id: "home" as const, icon: "home", label: "Home" },
@@ -103,44 +111,18 @@
   });
 
   async function loadDashboardData() {
-    const sessions = await listSessions();
+    const [sessions, resumable] = await Promise.all([
+      listSessions(),
+      sessionPersistence.loadResumable(),
+    ]);
 
-    // Find any in-progress session (for resume banner)
-    const inProgress = sessions.find((s) => s.endedAt === null);
-    if (inProgress) {
-      resumableSession = inProgress;
-    }
+    resumableSession = resumable;
 
-    // Compute stats from completed sessions
-    const completed = sessions.filter((s) => s.endedAt !== null);
-    workoutCount = completed.length;
-    activeMinutes = completed.reduce((total, s) => {
-      const durationMs =
-        new Date(s.endedAt!).getTime() - new Date(s.startedAt).getTime();
-      return total + Math.round(durationMs / 60000);
-    }, 0);
-
-    // Load most recent completed session as lastWorkout
-    lastWorkout = completed.length > 0 ? completed[0] : null;
+    const stats = computeHomeStats(sessions);
+    workoutCount = stats.workoutCount;
+    activeMinutes = stats.activeMinutes;
+    lastWorkout = stats.lastWorkout;
   }
-
-  // Auto-save: persist the session to IndexedDB on every mutation.
-  // All writes are serialised through a promise chain so the final save in
-  // handleFinishWorkout is guaranteed to execute last, preventing a stale
-  // in-progress write from overwriting endedAt.
-  let saveChain = Promise.resolve();
-
-  function enqueueSave(session: WorkoutSession) {
-    // Serialise through JSON to strip Svelte $state proxies — IndexedDB's
-    // structured clone algorithm cannot serialize reactive Proxy objects.
-    saveChain = saveChain.then(() => saveSession(JSON.parse(JSON.stringify(session))));
-  }
-
-  $effect(() => {
-    if (machine.state === "in-progress" && machine.session) {
-      enqueueSave(machine.session);
-    }
-  });
 
   function showSubPage(page: string) {
     subPage = page;
@@ -188,19 +170,20 @@
       exercises: pendingExercises,
     };
     machine = sessionReducer(machine, { type: "START_SESSION", session: newSession });
+    if (machine.session) {
+      sessionPersistence.start(machine.session);
+    }
     workoutPhase = "session";
   }
 
   async function handleFinishWorkout() {
     machine = sessionReducer(machine, { type: "FINISH_SESSION" });
-    // Enqueue the finished-session write (will be last in chain) and wait
-    // for every queued write — including any in-flight auto-saves — to
-    // complete before revealing the summary.
-    if (machine.session) {
-      enqueueSave(machine.session);
+    if (!machine.session) {
+      workoutPhase = "summary";
+      return;
     }
     try {
-      await saveChain;
+      await sessionPersistence.finish(machine.session);
     } catch (e) {
       console.error("Failed to save session:", e);
     }
@@ -264,6 +247,9 @@
     saveTemplate(updatedTemplate);
 
     machine = sessionReducer(machine, { type: "START_SESSION", session: newSession });
+    if (machine.session) {
+      sessionPersistence.start(machine.session);
+    }
     workoutPhase = "session";
     showTemplatePreview = false;
     previewTemplate = null;
@@ -354,11 +340,18 @@
 
   function updateSession(session: WorkoutSession) {
     machine = { ...machine, session };
+    if (machine.state === "in-progress") {
+      sessionPersistence.enqueue(session);
+    }
   }
 
-  function handleAbandonAbandon() {
+  async function handleAbandonAbandon() {
     if (resumableSession) {
-      deleteSession(resumableSession.id);
+      try {
+        await sessionPersistence.abandon(resumableSession.id);
+      } catch (e) {
+        console.error("Failed to abandon session:", e);
+      }
     }
     resumableSession = null;
     showAbandonConfirm = false;
