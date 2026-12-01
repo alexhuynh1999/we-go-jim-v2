@@ -7,6 +7,7 @@ import {
   STORE_TEMPLATES,
 } from "./db";
 import { createIndexedDBRepository } from "./indexeddb-repository";
+import { deepProxy } from "./deep-proxy";
 
 type Item = {
   id: string;
@@ -158,14 +159,7 @@ describe("indexeddb-repository", () => {
         tags: ["a", "b"],
         nested: { value: 42 },
       };
-      const proxy = new Proxy(
-        {
-          ...plain,
-          tags: new Proxy(plain.tags!, {}),
-          nested: new Proxy(plain.nested!, {}),
-        },
-        {},
-      );
+      const proxy = deepProxy(plain);
 
       await expect(repo.put(proxy)).resolves.not.toThrow();
 

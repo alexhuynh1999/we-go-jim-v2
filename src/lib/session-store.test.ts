@@ -12,6 +12,7 @@ import {
   getHeaviestSetForExercise,
   clearAllData,
 } from "./session-store";
+import { deepProxy } from "./deep-proxy";
 import type { WorkoutSession, WorkoutTemplate } from "./types";
 
 function makeSession(overrides?: Partial<WorkoutSession>): WorkoutSession {
@@ -54,21 +55,6 @@ function makeTemplate(overrides?: Partial<WorkoutTemplate>): WorkoutTemplate {
     useCount: 5,
     ...overrides,
   };
-}
-
-/** Deeply wraps every object and array in a Proxy, mimicking Svelte 5 `$state()`. */
-function deepProxy<T>(value: T): T {
-  if (Array.isArray(value)) {
-    return value.map((item) => deepProxy(item)) as unknown as T;
-  }
-  if (typeof value === "object" && value !== null) {
-    const copy: Record<string, unknown> = {};
-    for (const [key, entry] of Object.entries(value)) {
-      copy[key] = deepProxy(entry);
-    }
-    return new Proxy(copy, {}) as T;
-  }
-  return value;
 }
 
 describe("session-store", () => {
