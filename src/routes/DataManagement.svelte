@@ -273,6 +273,7 @@
           type="text"
           class="confirm-input"
           name="import-confirm"
+          aria-label="Type REPLACE to confirm import"
           bind:value={typedConfirm}
           placeholder="type REPLACE"
           disabled={busy}
@@ -314,7 +315,9 @@
 
       <div class="modal-body">
         <p class="modal-warning">
-          This will permanently delete all your workout data. This action <strong>cannot be undone</strong>.
+          This will permanently delete all your workouts, templates, custom exercises and
+          settings, and restore settings to their defaults. This action
+          <strong>cannot be undone</strong>.
         </p>
         <div class="preview-stats">
           <div class="preview-stat">
@@ -336,6 +339,7 @@
           type="text"
           class="confirm-input"
           name="clear-confirm"
+          aria-label="Type RESET to confirm clearing all data"
           bind:value={clearTyped}
           placeholder="type RESET"
           disabled={busy}

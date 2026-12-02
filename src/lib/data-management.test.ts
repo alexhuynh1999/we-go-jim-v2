@@ -480,6 +480,32 @@ describe("data-management", () => {
         JSON.parse(localStorage.getItem("we-go-jim-settings") ?? "{}"),
       ).toEqual({ restTimerSeconds: 60, weightUnit: "kg", darkMode: "dark" });
     });
+
+    it("coerces invalid imported settings so a reload cannot drift", async () => {
+      const backup: BackupData = {
+        version: CURRENT_VERSION,
+        exportedAt: "2024-06-01T12:00:00Z",
+        workouts: [],
+        templates: [],
+        customExercises: [],
+        // Untrusted values: fractional seconds and an unknown dark mode.
+        settings: { restTimerSeconds: 90.7, darkMode: "neon" } as never,
+      };
+
+      await importAllData(backup);
+
+      // Store and storage must agree with what loadSettings would produce on
+      // the next reload (150 default only if omitted; 90.7 floors to 90).
+      const expected = {
+        restTimerSeconds: 90,
+        weightUnit: getDefaultWeightUnit(navigator.language),
+        darkMode: "system",
+      };
+      expect(get(settings)).toEqual(expected);
+      expect(
+        JSON.parse(localStorage.getItem("we-go-jim-settings") ?? "{}"),
+      ).toEqual(expected);
+    });
   });
 
   describe("clearAllDataAndSettings", () => {

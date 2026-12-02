@@ -47,8 +47,10 @@ directly `[#5]`.
 2. Re-add with **Add Set** and re-enter.
 3. Remove an exercise entirely with the card's trash icon.
 
-Done: session reflects the correction; deleting every set leaves an empty exercise
-card rather than removing it.
+Done: session reflects the correction; deleting every set in the **session view**
+leaves an empty exercise card rather than removing it. The History view's
+"delete last set removes exercise" behaviour from decision 005 is not implemented
+and is tracked in #50.
 
 ---
 
@@ -78,8 +80,7 @@ Done: the session's exercise order/equipment/set counts become a template
 ### B4. Delete a template (and recover it)
 1. Long-press → **Delete** → toast with **UNDO**.
 
-Done: template removed; UNDO restores it.
-**Broken:** UNDO does not restore — the record is hard-deleted first `[#1]`.
+Done: template removed; UNDO restores it. **Fixed in #45.**
 
 ### B5. Start a template and preview it first
 Tap card → preview → Start. Preview is read-only and also reachable from the
@@ -130,16 +131,13 @@ Data Management → **Export Data** → downloads
 Data Management → **Import Data** → choose a JSON backup → review the preview
 (version, export date, workout/template counts) → type `REPLACE` → **Replace Data**.
 Replaces all sessions, templates, custom exercises and settings atomically
-(validates before clearing).
-
-**Broken:** newly imported settings (dark mode, units, rest timer) are not applied
-to the running UI until reload `[#2]`. The pre-reload UI can therefore disagree
-with `localStorage`.
+(validates before clearing). **Fixed in #46:** imported settings now apply to
+the running UI immediately, with invalid values coerced so a reload can't drift.
 
 ### D4. Wipe everything
 Data Management → **Clear All Data** → type `RESET` → **Delete Everything**.
-Clears IndexedDB (workouts, templates, custom exercises, exercise metadata).
-Note: the row promises to delete settings too, but settings persist `[#4]`.
+Clears IndexedDB (workouts, templates, custom exercises, exercise metadata) and
+resets settings to defaults. **Fixed in #47.**
 
 ---
 

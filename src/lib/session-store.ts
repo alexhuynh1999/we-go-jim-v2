@@ -85,7 +85,8 @@ export async function getHeaviestSetForExercise(
 }
 
 /**
- * Clears all data from both stores. Used for import/replace and settings reset.
+ * Clears all user data from the IndexedDB stores. Used by import/replace and
+ * by Clear All Data (see `clearAllDataAndSettings`, which also resets settings).
  */
 export async function clearAllData(): Promise<void> {
   const db = await openDB();

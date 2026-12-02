@@ -6,7 +6,7 @@ import {
   saveSession,
   saveTemplate,
 } from "./session-store";
-import { loadSettings } from "./settings-store";
+import { loadSettings, normalizeSettings } from "./settings-store";
 import { settings as settingsStore } from "./settings";
 import { getCustomExercises, saveCustomExercise, } from "./exercise-store";
 
@@ -219,7 +219,7 @@ export async function importAllData(backup: BackupData): Promise<void> {
   // the next reload).
   if (backup.settings && Object.keys(backup.settings).length > 0) {
     const current = loadSettings();
-    settingsStore.set({ ...current, ...backup.settings });
+    settingsStore.set(normalizeSettings({ ...current, ...backup.settings }));
   }
 
   // Import data

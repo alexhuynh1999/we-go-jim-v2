@@ -9,6 +9,10 @@ workout → observe the effect).
 
 Related: [Reasonable user workflows](../workflows.md).
 
+> **Status:** findings 1–8 were filed as issues #45–#49 and fixed in commit
+> `b928009`. Finding 9 (History editing) is tracked separately as #50. The
+> findings below are kept as the original reproduction record.
+
 ---
 
 ## Coverage — the graph that was walked
@@ -61,7 +65,7 @@ were verified to work.
 Severity: **High** = data loss / broken feature, **Medium** = wrong or misleading
 behaviour, **Low** = cosmetic / a11y.
 
-### 1. HIGH — "Undo" on a deleted template does nothing
+### 1. HIGH — "Undo" on a deleted template does nothing ✅ fixed (#45)
 `src/routes/Templates.svelte:87-105`
 
 `handleDelete()` calls `deleteTemplate(id)` (a hard delete from IndexedDB), then
@@ -80,7 +84,7 @@ Evidence: template list `["Squat Day (Copy)", "Squat Day"]` → delete → `["Sq
 Fix shape: capture the template object before deleting and re-`saveTemplate()` it
 on undo (the data is already in `selectedTemplate`).
 
-### 2. HIGH — Imported settings do not take effect until reload
+### 2. HIGH — Imported settings do not take effect until reload ✅ fixed (#46)
 `src/lib/data-management.ts:203-207`
 
 `importAllData()` writes settings with the persistence helper
@@ -100,7 +104,7 @@ after reload: `1:00` / `Dark` / `dark` class true.
 Fix shape: route the merged settings through `settings.set(...)` / `settings.patch(...)`
 (import the store, not just the persistence helpers).
 
-### 3. MEDIUM — Stray `}` rendered at the top of Data Management
+### 3. MEDIUM — Stray `}` rendered at the top of Data Management ✅ fixed (#47)
 `src/App.svelte:419`
 
 ```svelte
@@ -116,7 +120,7 @@ Evidence: DOM text node `"} "`, tag `MAIN`, plus screenshot (stray glyph at top-
 
 Fix: delete the extra `}`.
 
-### 4. MEDIUM — "Clear All Data" claims to delete settings but doesn't
+### 4. MEDIUM — "Clear All Data" claims to delete settings but doesn't ✅ fixed (#47)
 `src/routes/DataManagement.svelte:219`, `src/lib/session-store.ts:87`
 
 The row says *"Permanently delete all workouts, templates, and settings"*, but
@@ -128,7 +132,7 @@ Evidence: after confirming RESET, history/templates were empty but
 Fix shape: either clear/reset settings in `clearAllData()`, or correct the copy to
 say only workouts/templates/exercises are removed.
 
-### 5. MEDIUM — Resume banner and workout pill behave differently
+### 5. MEDIUM — Resume banner and workout pill behave differently ✅ fixed (#48)
 `src/App.svelte`
 
 Tapping the **Resume Workout** banner calls `startWorkout()`, which opens the
@@ -137,24 +141,24 @@ Tapping the **Resume Workout** banner calls `startWorkout()`, which opens the
 immediately with no dialog. Two entry points with the same label imply the same
 action but differ.
 
-### 6. LOW — Duplicated "Import failed:" prefix
+### 6. LOW — Duplicated "Import failed:" prefix ✅ fixed (#47)
 `src/routes/DataManagement.svelte:109` + `src/lib/data-management.ts:195`
 
 `importAllData()` throws `Import failed: ...`; the page wraps it again as
 `Import failed: ${err.message}`, producing
 `Import failed: Import failed: 1 item(s) ...`.
 
-### 7. LOW — `aria-valuenow` on the rest timer is a float
+### 7. LOW — `aria-valuenow` on the rest timer is a float ✅ fixed (#49)
 `src/lib/RestTimerBar.svelte:18`
 
 `aria-valuenow={remaining}` exposes fractional seconds (e.g. `38.271`). Whole
 seconds (or milliseconds with the right `aria-valuetext`) would be cleaner for AT.
 
-### 8. LOW — 46 form fields lack `id`/`name`
+### 8. LOW — 46 form fields lack `id`/`name` ✅ fixed (#49)
 Chrome DevTools reports: *"A form field element should have an id or name
 attribute (count: 46)"*. Affects set inputs, search boxes, etc.
 
-### 9. Spec gap — History is read-only
+### 9. Spec gap — History is read-only (tracked as #50)
 `src/routes/History.svelte`
 
 Decision 005 describes inline per-set editing (✓/✗), drag-handles for reorder,

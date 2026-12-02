@@ -16,6 +16,36 @@ const DEFAULT_REST_TIMER = 150;
 const DEFAULT_DARK_MODE: DarkModeSetting = "system";
 
 /**
+ * Coerces an untrusted/partial settings object into a valid AppSettings,
+ * filling missing or invalid values with defaults. Used when loading from
+ * storage, resetting, and importing a backup (whose settings are untrusted).
+ */
+export function normalizeSettings(
+  raw: PersistedSettings,
+  locale: string = typeof navigator !== "undefined"
+    ? navigator.language
+    : "en-US",
+): AppSettings {
+  const restTimerSeconds =
+    typeof raw.restTimerSeconds === "number" &&
+    !Number.isNaN(raw.restTimerSeconds)
+      ? Math.max(0, Math.floor(raw.restTimerSeconds))
+      : DEFAULT_REST_TIMER;
+
+  const weightUnit =
+    raw.weightUnit !== undefined && isWeightUnit(raw.weightUnit)
+      ? raw.weightUnit
+      : getDefaultWeightUnit(locale);
+
+  const darkMode =
+    raw.darkMode !== undefined && isDarkModeSetting(raw.darkMode)
+      ? raw.darkMode
+      : DEFAULT_DARK_MODE;
+
+  return { restTimerSeconds, weightUnit, darkMode };
+}
+
+/**
  * Returns a fresh set of default settings for the given (or inferred) locale.
  * Used when nothing is stored and when the user clears all data.
  */
@@ -24,11 +54,7 @@ export function defaultSettings(
     ? navigator.language
     : "en-US",
 ): AppSettings {
-  return {
-    restTimerSeconds: DEFAULT_REST_TIMER,
-    weightUnit: getDefaultWeightUnit(locale),
-    darkMode: DEFAULT_DARK_MODE,
-  };
+  return normalizeSettings({}, locale);
 }
 
 /**
@@ -63,38 +89,10 @@ export function loadSettings(
 ): AppSettings {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      return {
-        restTimerSeconds: DEFAULT_REST_TIMER,
-        weightUnit: getDefaultWeightUnit(locale),
-        darkMode: DEFAULT_DARK_MODE,
-      };
-    }
-
-    const stored: PersistedSettings = JSON.parse(raw);
-    const restTimerSeconds =
-      typeof stored.restTimerSeconds === "number" &&
-      !Number.isNaN(stored.restTimerSeconds)
-        ? Math.max(0, Math.floor(stored.restTimerSeconds))
-        : DEFAULT_REST_TIMER;
-
-    const weightUnit =
-      stored.weightUnit !== undefined && isWeightUnit(stored.weightUnit)
-        ? stored.weightUnit
-        : getDefaultWeightUnit(locale);
-
-    const darkMode =
-      stored.darkMode !== undefined && isDarkModeSetting(stored.darkMode)
-        ? stored.darkMode
-        : DEFAULT_DARK_MODE;
-
-    return { restTimerSeconds, weightUnit, darkMode };
+    if (!raw) return defaultSettings(locale);
+    return normalizeSettings(JSON.parse(raw) as PersistedSettings, locale);
   } catch {
-    return {
-      restTimerSeconds: DEFAULT_REST_TIMER,
-      weightUnit: getDefaultWeightUnit(locale),
-      darkMode: DEFAULT_DARK_MODE,
-    };
+    return defaultSettings(locale);
   }
 }
 

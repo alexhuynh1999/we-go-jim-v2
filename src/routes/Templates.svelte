@@ -85,17 +85,16 @@
 
   async function handleDelete() {
     if (!selectedTemplate) return;
-    const snapshot = selectedTemplate;
-    await deleteTemplate(snapshot.id);
+    // `deleteTemplate` returns the removed record because it hard-deletes it,
+    // so the undo can restore it without re-reading the store.
+    const removed = await deleteTemplate(selectedTemplate.id);
     await loadTemplates();
 
     toastMessage = "Template deleted";
     toastAction = {
       label: "Undo",
       onclick: async () => {
-        // `deleteTemplate` hard-deletes, so restore from the snapshot we
-        // captured before the delete rather than re-reading the store.
-        await saveTemplate(snapshot);
+        if (removed) await saveTemplate(removed);
         toastVisible = false;
         await loadTemplates();
       },
@@ -172,6 +171,7 @@
       type="text"
       class="search-input"
       name="template-search"
+      aria-label="Search templates"
       placeholder="Search templates…"
       bind:value={search}
     />
