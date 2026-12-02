@@ -12,6 +12,7 @@ import {
   getHeaviestSetForExercise,
   clearAllData,
 } from "./session-store";
+import { deepProxy } from "./deep-proxy";
 import type { WorkoutSession, WorkoutTemplate } from "./types";
 
 function makeSession(overrides?: Partial<WorkoutSession>): WorkoutSession {
@@ -137,6 +138,38 @@ describe("session-store", () => {
     it("returns null for a non-existent template", async () => {
       const loaded = await loadTemplate("non-existent");
       expect(loaded).toBeNull();
+    });
+  });
+
+  // Regression for #31: Templates.svelte's handleDuplicate() shallow-copies a
+  // template that Svelte 5 wrapped in `$state()` Proxies and saves it. IndexedDB's
+  // structured clone algorithm cannot serialise those Proxy wrappers, so the write
+  // must deep-clone before it reaches the object store.
+  describe("duplicate template (issue #31)", () => {
+    it("saves a shallow-copied duplicate of a $state-proxied template without Proxy clone errors", async () => {
+      const original = makeTemplate();
+      await saveTemplate(original);
+
+      const proxied = deepProxy(original);
+      const duplicate: WorkoutTemplate = {
+        ...proxied,
+        id: "template-copy",
+        name: `${proxied.name} (Copy)`,
+        createdAt: "2024-02-01T08:00:00Z",
+        lastUsedAt: "2024-02-01T08:00:00Z",
+        useCount: 0,
+      };
+
+      await expect(saveTemplate(duplicate)).resolves.not.toThrow();
+
+      const loaded = await loadTemplate("template-copy");
+      expect(loaded?.name).toBe("Push Day (Copy)");
+      expect(loaded?.exercises).toEqual(original.exercises);
+      expect(loaded?.useCount).toBe(0);
+      expect(loaded?.id).not.toBe(original.id);
+
+      // The original template itself is unmodified.
+      expect(await loadTemplate("template-1")).toEqual(original);
     });
   });
 

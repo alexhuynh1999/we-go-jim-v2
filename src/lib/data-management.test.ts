@@ -11,6 +11,7 @@ import {
 } from "./data-management";
 import { saveSettings } from "./settings-store";
 import { saveCustomExercise, getCustomExercises, } from "./exercise-store";
+import { deepProxy } from "./deep-proxy";
 import type { AppSettings, WorkoutSession, WorkoutTemplate, Exercise } from "./types";
 import {
   saveSession,
@@ -422,22 +423,14 @@ describe("data-management", () => {
       const plainWorkout = { id: "w1", startedAt: "2024-01-01T00:00:00Z", endedAt: null, templateId: null, name: "Arms Day", exercises: [] };
       const plainTemplate = { id: "t1", name: "Push", exercises: [], createdAt: "2024-01-01T00:00:00Z", lastUsedAt: "2024-01-01T00:00:00Z", useCount: 0 };
 
-      const proxyExercise = new Proxy(plainExercise, {});
-      const proxyWorkout = new Proxy(plainWorkout, {});
-      const proxyTemplate = new Proxy(plainTemplate, {});
-      const proxySettings = new Proxy({}, {});
-
-      const proxyBackup = new Proxy(
-        {
-          version: CURRENT_VERSION,
-          exportedAt: "2024-06-01T00:00:00Z",
-          workouts: [proxyWorkout],
-          templates: [proxyTemplate],
-          customExercises: [proxyExercise],
-          settings: proxySettings,
-        },
-        {},
-      ) as unknown as BackupData;
+      const proxyBackup = deepProxy({
+        version: CURRENT_VERSION,
+        exportedAt: "2024-06-01T00:00:00Z",
+        workouts: [plainWorkout],
+        templates: [plainTemplate],
+        customExercises: [plainExercise],
+        settings: {},
+      }) as unknown as BackupData;
 
       // This would throw "Proxy object could not be cloned" without the fix
       await importAllData(proxyBackup);

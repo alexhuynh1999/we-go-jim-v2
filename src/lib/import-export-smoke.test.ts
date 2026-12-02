@@ -20,21 +20,10 @@ import {
 import { saveSession, listSessions, saveTemplate, listTemplates } from "./session-store.ts";
 import { saveCustomExercise, getCustomExercises } from "./exercise-store.ts";
 import { saveSettings, loadSettings } from "./settings-store.ts";
+import { deepProxy } from "./deep-proxy";
 import type { WorkoutSession, WorkoutTemplate, Exercise } from "./types.ts";
 
 // ─── Helpers ───
-
-/** Deeply wrap every object in a Proxy, mimicking Svelte 5 $state() */
-function deepProxy<T extends object>(obj: T): T {
-  if (obj === null || typeof obj !== "object") return obj;
-  if (Array.isArray(obj)) return obj.map((item) => (typeof item === "object" && item !== null ? deepProxy(item) : item)) as unknown as T;
-  const proxied: Record<string, unknown> = {};
-  for (const key of Object.keys(obj)) {
-    const val = (obj as Record<string, unknown>)[key];
-    proxied[key] = typeof val === "object" && val !== null ? deepProxy(val as object) : val;
-  }
-  return new Proxy(proxied, {}) as T;
-}
 
 function makeSessions(): WorkoutSession[] {
   return [
