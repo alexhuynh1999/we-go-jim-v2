@@ -16,6 +16,22 @@ const DEFAULT_REST_TIMER = 150;
 const DEFAULT_DARK_MODE: DarkModeSetting = "system";
 
 /**
+ * Returns a fresh set of default settings for the given (or inferred) locale.
+ * Used when nothing is stored and when the user clears all data.
+ */
+export function defaultSettings(
+  locale: string = typeof navigator !== "undefined"
+    ? navigator.language
+    : "en-US",
+): AppSettings {
+  return {
+    restTimerSeconds: DEFAULT_REST_TIMER,
+    weightUnit: getDefaultWeightUnit(locale),
+    darkMode: DEFAULT_DARK_MODE,
+  };
+}
+
+/**
  * Returns the default weight unit based on locale.
  * US/Imperial locales → lb, everything else → kg.
  */

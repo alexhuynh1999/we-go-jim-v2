@@ -5,6 +5,7 @@ import {
   startTimer,
   stopTimer,
   resetTimer,
+  restTimerAriaValue,
 } from "./rest-timer";
 
 describe("rest-timer", () => {
@@ -56,6 +57,21 @@ describe("rest-timer", () => {
     const next = tick(timer);
     expect(next.remaining).toBe(0);
     expect(next.running).toBe(false);
+  });
+
+  describe("restTimerAriaValue", () => {
+    it("rounds fractional seconds up to a whole second", () => {
+      expect(restTimerAriaValue({ remaining: 38.271, total: 45 })).toBe(39);
+    });
+
+    it("clamps at zero", () => {
+      expect(restTimerAriaValue({ remaining: 0, total: 45 })).toBe(0);
+      expect(restTimerAriaValue({ remaining: -1, total: 45 })).toBe(0);
+    });
+
+    it("clamps at the total", () => {
+      expect(restTimerAriaValue({ remaining: 50, total: 45 })).toBe(45);
+    });
   });
 
   it("tick does nothing when not running", () => {

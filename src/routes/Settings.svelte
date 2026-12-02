@@ -60,6 +60,7 @@
         <input
           type="number"
           class="number-input"
+          name="rest-timer-seconds"
           min="0"
           max="99999"
           bind:value={restTimerInput}

@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { get } from "svelte/store";
 import "fake-indexeddb/auto";
 import {
   exportAllData,
@@ -7,9 +8,12 @@ import {
   type BackupData,
   validateBackup,
   getBackupFilename,
+  formatImportError,
+  clearAllDataAndSettings,
   CURRENT_VERSION,
 } from "./data-management";
-import { saveSettings } from "./settings-store";
+import { saveSettings, getDefaultWeightUnit } from "./settings-store";
+import { settings } from "./settings";
 import { saveCustomExercise, getCustomExercises, } from "./exercise-store";
 import { deepProxy } from "./deep-proxy";
 import type { AppSettings, WorkoutSession, WorkoutTemplate, Exercise } from "./types";
@@ -446,6 +450,76 @@ describe("data-management", () => {
       const exercises = await getCustomExercises();
       expect(exercises).toHaveLength(1);
       expect(exercises[0]?.name).toBe("Curls");
+    });
+
+    it("applies imported settings to the reactive settings store immediately", async () => {
+      saveSettings({
+        restTimerSeconds: 300,
+        weightUnit: "lb",
+        darkMode: "light",
+      });
+
+      const backup: BackupData = {
+        version: CURRENT_VERSION,
+        exportedAt: "2024-06-01T12:00:00Z",
+        workouts: [],
+        templates: [],
+        customExercises: [],
+        settings: { restTimerSeconds: 60, weightUnit: "kg", darkMode: "dark" },
+      };
+
+      await importAllData(backup);
+
+      // The running UI must observe the imported settings without a reload.
+      expect(get(settings)).toEqual({
+        restTimerSeconds: 60,
+        weightUnit: "kg",
+        darkMode: "dark",
+      });
+      expect(
+        JSON.parse(localStorage.getItem("we-go-jim-settings") ?? "{}"),
+      ).toEqual({ restTimerSeconds: 60, weightUnit: "kg", darkMode: "dark" });
+    });
+  });
+
+  describe("clearAllDataAndSettings", () => {
+    it("clears user data and resets settings to defaults", async () => {
+      await saveSession(makeSession({ id: "s1" }));
+      await saveTemplate(makeTemplate({ id: "t1" }));
+      saveSettings({
+        restTimerSeconds: 300,
+        weightUnit: "lb",
+        darkMode: "light",
+      });
+
+      await clearAllDataAndSettings();
+
+      expect(await listSessions()).toEqual([]);
+      expect(await listTemplates()).toEqual([]);
+      expect(get(settings)).toEqual({
+        restTimerSeconds: 150,
+        weightUnit: getDefaultWeightUnit(navigator.language),
+        darkMode: "system",
+      });
+    });
+  });
+
+  describe("formatImportError", () => {
+    it("does not double-prefix an already-formatted import error", () => {
+      const err = new Error(
+        "Import failed: 1 item(s) have invalid or missing 'id' fields.",
+      );
+      expect(formatImportError(err)).toBe(
+        "Import failed: 1 item(s) have invalid or missing 'id' fields.",
+      );
+    });
+
+    it("prefixes an arbitrary error", () => {
+      expect(formatImportError(new Error("boom"))).toBe("Import failed: boom");
+    });
+
+    it("handles non-Error values", () => {
+      expect(formatImportError("nope")).toBe("Import failed: Unknown error");
     });
   });
 });

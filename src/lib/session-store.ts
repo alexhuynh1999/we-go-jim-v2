@@ -50,8 +50,11 @@ export async function listTemplates(): Promise<WorkoutTemplate[]> {
   return templateRepo.getAllFromIndex("lastUsedAt", "desc");
 }
 
-export async function deleteTemplate(id: string): Promise<void> {
-  return templateRepo.delete(id);
+export async function deleteTemplate(id: string): Promise<WorkoutTemplate | null> {
+  // Read first so callers (e.g. the Templates undo toast) can offer a restore.
+  const existing = await templateRepo.get(id);
+  await templateRepo.delete(id);
+  return existing;
 }
 
 // ─── Heaviest set lookup ───

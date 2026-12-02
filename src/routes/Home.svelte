@@ -8,6 +8,7 @@
     workoutCount = 0,
     activeMinutes = 0,
     onStartWorkout = (_e: MouseEvent) => {},
+    onResume = (_e: MouseEvent) => {},
     workoutActive = false,
     resumableSession = null as WorkoutSession | null,
   } = $props();
@@ -114,7 +115,7 @@
           <span class="resume-banner-subtitle">You have an unfinished workout in progress</span>
         </div>
       </div>
-      <button class="resume-banner-btn" onclick={(e: MouseEvent) => onStartWorkout(e)}>
+      <button class="resume-banner-btn" onclick={(e: MouseEvent) => onResume(e)}>
         <span class="material-symbols-outlined">arrow_forward</span>
       </button>
     </section>

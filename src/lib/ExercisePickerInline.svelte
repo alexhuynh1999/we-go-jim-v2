@@ -30,6 +30,7 @@
   <input
     type="text"
     class="search-input"
+    name="exercise-search"
     placeholder="Search exercises…"
     bind:value={search}
   />

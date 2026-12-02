@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { restTimerAriaValue } from "./rest-timer.js";
+
   let {
     remaining = 0,
     total = 150,
@@ -7,6 +9,7 @@
   const progress = $derived(total > 0 ? remaining / total : 0);
   // Show the remaining whole seconds (ceil so "2:30" stays until 2:29.999)
   const displayTime = $derived(formatTime(Math.ceil(remaining)));
+  const ariaValueNow = $derived(restTimerAriaValue({ remaining, total }));
 
   function formatTime(seconds: number): string {
     const m = Math.floor(seconds / 60);
@@ -15,7 +18,7 @@
   }
 </script>
 
-<div class="rest-timer-bar" role="progressbar" aria-label="Rest timer" aria-valuenow={remaining} aria-valuemax={total}>
+<div class="rest-timer-bar" role="progressbar" aria-label="Rest timer" aria-valuenow={ariaValueNow} aria-valuemax={total}>
   <div class="timer-track">
     <div class="timer-fill" style="transform: scaleX({progress})"></div>
   </div>

@@ -3,7 +3,7 @@
   import ActionSheet from "../lib/ActionSheet.svelte";
   import Toast from "../lib/Toast.svelte";
   import { navigateTo } from "../lib/nav.js";
-  import { listTemplates, deleteTemplate, saveTemplate, loadTemplate } from "../lib/session-store.js";
+  import { listTemplates, deleteTemplate, saveTemplate } from "../lib/session-store.js";
   import type { WorkoutTemplate } from "../lib/types.js";
 
   let {
@@ -25,7 +25,6 @@
   let toastVisible = $state(false);
   let toastMessage = $state("");
   let toastAction = $state<{ label: string; onclick: () => void } | undefined>(undefined);
-  let deletedTemplateId = $state<string | null>(null);
 
   // Load templates on mount and when templateRefreshVersion changes
   $effect(() => {
@@ -86,21 +85,17 @@
 
   async function handleDelete() {
     if (!selectedTemplate) return;
-    const id = selectedTemplate.id;
-    await deleteTemplate(id);
-    deletedTemplateId = id;
+    const snapshot = selectedTemplate;
+    await deleteTemplate(snapshot.id);
     await loadTemplates();
 
     toastMessage = "Template deleted";
     toastAction = {
       label: "Undo",
       onclick: async () => {
-        if (deletedTemplateId) {
-          const restored = await loadTemplate(deletedTemplateId);
-          if (restored) {
-            await saveTemplate(restored);
-          }
-        }
+        // `deleteTemplate` hard-deletes, so restore from the snapshot we
+        // captured before the delete rather than re-reading the store.
+        await saveTemplate(snapshot);
         toastVisible = false;
         await loadTemplates();
       },
@@ -176,6 +171,7 @@
     <input
       type="text"
       class="search-input"
+      name="template-search"
       placeholder="Search templates…"
       bind:value={search}
     />
