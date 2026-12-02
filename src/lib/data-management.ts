@@ -6,7 +6,8 @@ import {
   saveSession,
   saveTemplate,
 } from "./session-store";
-import { loadSettings, saveSettings } from "./settings-store";
+import { loadSettings, normalizeSettings } from "./settings-store";
+import { settings as settingsStore } from "./settings";
 import { getCustomExercises, saveCustomExercise, } from "./exercise-store";
 
 /**
@@ -177,6 +178,19 @@ export function validateImportItems(backup: BackupData): ImportItemError[] {
 }
 
 /**
+ * Formats an import failure for display, guaranteeing a single
+ * "Import failed:" prefix. `importAllData` already prefixes its own
+ * validation errors, so blindly prefixing again produced
+ * "Import failed: Import failed: ...".
+ */
+export function formatImportError(err: unknown): string {
+  const message = err instanceof Error ? err.message : "Unknown error";
+  return message.startsWith("Import failed:")
+    ? message
+    : `Import failed: ${message}`;
+}
+
+/**
  * Imports backup data, replacing all local data.
  * Validates every item before clearing, so nothing is lost on failure.
  */
@@ -200,10 +214,12 @@ export async function importAllData(backup: BackupData): Promise<void> {
   // Clear existing data only after validation passes
   await clearAllData();
 
-  // Import settings
+  // Import settings through the reactive store so the running UI picks them
+  // up immediately (the persistence helper alone would leave it stale until
+  // the next reload).
   if (backup.settings && Object.keys(backup.settings).length > 0) {
     const current = loadSettings();
-    saveSettings({ ...current, ...backup.settings });
+    settingsStore.set(normalizeSettings({ ...current, ...backup.settings }));
   }
 
   // Import data
@@ -220,4 +236,14 @@ export async function importAllData(backup: BackupData): Promise<void> {
     ops.push(saveTemplate(template));
   }
   await Promise.all(ops);
+}
+
+/**
+ * Clears all user data and resets settings to defaults, matching the
+ * "Clear All Data" copy that promises to delete workouts, templates and
+ * settings. Uses the reactive settings store so the UI updates immediately.
+ */
+export async function clearAllDataAndSettings(): Promise<void> {
+  await clearAllData();
+  settingsStore.reset();
 }

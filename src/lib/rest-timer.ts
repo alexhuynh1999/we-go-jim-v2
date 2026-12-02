@@ -1,6 +1,15 @@
 import type { RestTimerState } from "./types";
 
 /**
+ * Whole-second value for the rest timer's `aria-valuenow`. The timer ticks at
+ * ~30fps, so raw `remaining` is fractional; screen readers should get a whole
+ * second, clamped to `[0, total]`.
+ */
+export function restTimerAriaValue(timer: Pick<RestTimerState, "remaining" | "total">): number {
+  return Math.min(timer.total, Math.max(0, Math.ceil(timer.remaining)));
+}
+
+/**
  * Creates a fresh rest timer in the stopped state.
  */
 export function createRestTimer(total: number): RestTimerState {

@@ -204,6 +204,24 @@ describe("session-store", () => {
       const loaded = await loadTemplate("template-1");
       expect(loaded).toBeNull();
     });
+
+    it("returns the deleted template so a caller can offer undo", async () => {
+      const original = makeTemplate({ name: "Leg Day", useCount: 7 });
+      await saveTemplate(original);
+
+      const removed = await deleteTemplate("template-1");
+
+      expect(removed).toEqual(original);
+      expect(await loadTemplate("template-1")).toBeNull();
+
+      // The returned snapshot is enough to restore the template.
+      if (removed) await saveTemplate(removed);
+      expect(await loadTemplate("template-1")).toEqual(original);
+    });
+
+    it("returns null when the template does not exist", async () => {
+      expect(await deleteTemplate("missing")).toBeNull();
+    });
   });
 
   describe("getHeaviestSetForExercise", () => {

@@ -66,6 +66,8 @@
         <input
           type="number"
           class="field-input"
+          name="weight"
+          aria-label={`Set ${index + 1} weight`}
           placeholder={displayWeight(lastSessionSet?.weight)}
           value={displayWeight(set.weight)}
           oninput={(e) => updateField("weight", inputWeightToKg((e.target as HTMLInputElement).value))}
@@ -77,6 +79,8 @@
         <input
           type="number"
           class="field-input"
+          name="reps"
+          aria-label={`Set ${index + 1} reps`}
           placeholder={lastSessionSet?.reps?.toString() ?? "reps"}
           value={set.reps ?? ""}
           oninput={(e) => updateField("reps", parseFloat((e.target as HTMLInputElement).value) || undefined)}
@@ -87,6 +91,8 @@
         <input
           type="number"
           class="field-input"
+          name="duration"
+          aria-label={`Set ${index + 1} time in minutes`}
           placeholder={lastSessionSet?.duration ? `${Math.round(lastSessionSet.duration / 60)} min` : "min"}
           value={set.duration ? Math.round(set.duration / 60) : ""}
           oninput={(e) => updateField("duration", (parseFloat((e.target as HTMLInputElement).value) || 0) * 60)}
@@ -98,6 +104,8 @@
         <input
           type="number"
           class="field-input"
+          name="distance"
+          aria-label={`Set ${index + 1} distance in kilometres`}
           placeholder={lastSessionSet?.distance?.toString() ?? "km"}
           value={set.distance ?? ""}
           oninput={(e) => updateField("distance", parseFloat((e.target as HTMLInputElement).value) || undefined)}
@@ -109,6 +117,8 @@
         <input
           type="number"
           class="field-input"
+          name="reps"
+          aria-label={`Set ${index + 1} reps`}
           placeholder={lastSessionSet?.reps?.toString() ?? "reps"}
           value={set.reps ?? ""}
           oninput={(e) => updateField("reps", parseFloat((e.target as HTMLInputElement).value) || undefined)}
@@ -119,6 +129,8 @@
         <input
           type="number"
           class="field-input"
+          name="duration"
+          aria-label={`Set ${index + 1} time in seconds`}
           placeholder={lastSessionSet?.duration ? `${Math.round(lastSessionSet.duration / 60)} min` : "sec"}
           value={set.duration ?? ""}
           oninput={(e) => updateField("duration", parseFloat((e.target as HTMLInputElement).value) || undefined)}
@@ -130,6 +142,8 @@
         <input
           type="number"
           class="field-input"
+          name="weight"
+          aria-label={`Set ${index + 1} weight`}
           placeholder={displayWeight(lastSessionSet?.weight)}
           value={displayWeight(set.weight)}
           oninput={(e) => updateField("weight", inputWeightToKg((e.target as HTMLInputElement).value))}
@@ -141,6 +155,8 @@
         <input
           type="number"
           class="field-input"
+          name="duration"
+          aria-label={`Set ${index + 1} time in seconds`}
           placeholder={lastSessionSet?.duration?.toString() ?? "sec"}
           value={set.duration ?? ""}
           oninput={(e) => updateField("duration", parseFloat((e.target as HTMLInputElement).value) || undefined)}

@@ -44,6 +44,8 @@
       <input
         type="text"
         class="search-input"
+        name="exercise-search"
+        aria-label="Search exercises"
         placeholder="Search exercises…"
         bind:value={search}
       />

@@ -143,6 +143,16 @@
     workoutPhase = "picker";
   }
 
+  // Resume the unfinished session directly. Returns true when a session was
+  // resumed, so callers can chain behaviour (e.g. the pill's picker fallback).
+  function resumeWorkout(): boolean {
+    if (!resumableSession) return false;
+    machine = sessionReducer(machine, { type: "RESUME_SESSION", session: resumableSession });
+    resumableSession = null;
+    workoutPhase = "session";
+    return true;
+  }
+
   function handleAddExercise(exercise: Exercise) {
     const exists = pendingExercises.some((e) => e.exerciseId === exercise.id);
     if (exists) return; // don't add duplicates
@@ -376,11 +386,8 @@
 
   function handlePillClick() {
     if (workoutPhase === "session" || workoutPhase === "summary") return;
-    if (resumableSession) {
-      machine = sessionReducer(machine, { type: "RESUME_SESSION", session: resumableSession });
-      resumableSession = null;
-      workoutPhase = "session";
-    } else if (workoutPhase === "picker") {
+    if (resumeWorkout()) return;
+    if (workoutPhase === "picker") {
       startSession();
     }
   }
@@ -416,10 +423,10 @@
       />
     {:else if subPage === "exercises"}
       <Exercises onBack={goBack} />
-    {:else if subPage === "data-management"}}
+    {:else if subPage === "data-management"}
       <DataManagement onback={goBack} />
     {:else if $currentTab === "home"}
-      <Home {lastWorkout} {workoutCount} {activeMinutes} onStartWorkout={startWorkout} {workoutActive} resumableSession={resumableSession} />
+      <Home {lastWorkout} {workoutCount} {activeMinutes} onStartWorkout={startWorkout} onResume={resumeWorkout} {workoutActive} resumableSession={resumableSession} />
     {:else if $currentTab === "history"}
       <History onSaveAsTemplate={handleSaveAsTemplateFromHistory} />
     {:else if $currentTab === "templates"}

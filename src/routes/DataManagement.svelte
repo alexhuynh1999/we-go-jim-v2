@@ -1,6 +1,5 @@
 <script lang="ts">
-  import { exportAllData, importAllData, validateBackup, getBackupFilename, type BackupData } from "../lib/data-management.js";
-  import { clearAllData } from "../lib/session-store.js";
+  import { exportAllData, importAllData, validateBackup, getBackupFilename, formatImportError, clearAllDataAndSettings, type BackupData } from "../lib/data-management.js";
   import { listSessions, listTemplates } from "../lib/session-store.js";
 
   let {
@@ -106,7 +105,7 @@
       typedConfirm = "";
       showStatus("Data imported successfully. All previous data has been replaced.", "success");
     } catch (err) {
-      showStatus(`Import failed: ${err instanceof Error ? err.message : "Unknown error"}`, "error");
+      showStatus(formatImportError(err), "error");
     } finally {
       busy = false;
     }
@@ -137,7 +136,7 @@
     if (clearTyped !== "RESET") return;
     busy = true;
     try {
-      await clearAllData();
+      await clearAllDataAndSettings();
       showClearConfirm = false;
       clearTyped = "";
       showStatus("All data has been cleared.", "success");
@@ -200,6 +199,7 @@
         type="file"
         accept=".json,application/json"
         class="file-input"
+        name="backup-file"
         onchange={handleFileSelect}
         aria-label="Select backup file to import"
       />
@@ -272,6 +272,8 @@
         <input
           type="text"
           class="confirm-input"
+          name="import-confirm"
+          aria-label="Type REPLACE to confirm import"
           bind:value={typedConfirm}
           placeholder="type REPLACE"
           disabled={busy}
@@ -313,7 +315,9 @@
 
       <div class="modal-body">
         <p class="modal-warning">
-          This will permanently delete all your workout data. This action <strong>cannot be undone</strong>.
+          This will permanently delete all your workouts, templates, custom exercises and
+          settings, and restore settings to their defaults. This action
+          <strong>cannot be undone</strong>.
         </p>
         <div class="preview-stats">
           <div class="preview-stat">
@@ -334,6 +338,8 @@
         <input
           type="text"
           class="confirm-input"
+          name="clear-confirm"
+          aria-label="Type RESET to confirm clearing all data"
           bind:value={clearTyped}
           placeholder="type RESET"
           disabled={busy}

@@ -1,6 +1,6 @@
 import { writable, derived } from "svelte/store";
 import type { AppSettings, DarkModeSetting } from "./types";
-import { loadSettings, saveSettings } from "./settings-store";
+import { loadSettings, saveSettings, defaultSettings } from "./settings-store";
 
 function createSettingsStore() {
   const initial = loadSettings();
@@ -20,6 +20,10 @@ function createSettingsStore() {
         saveSettings(next);
         return next;
       });
+    },
+    /** Restore settings to their defaults (used by Clear All Data). */
+    reset() {
+      this.set(defaultSettings());
     },
   };
 }

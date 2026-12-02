@@ -50,8 +50,11 @@ export async function listTemplates(): Promise<WorkoutTemplate[]> {
   return templateRepo.getAllFromIndex("lastUsedAt", "desc");
 }
 
-export async function deleteTemplate(id: string): Promise<void> {
-  return templateRepo.delete(id);
+export async function deleteTemplate(id: string): Promise<WorkoutTemplate | null> {
+  // Read first so callers (e.g. the Templates undo toast) can offer a restore.
+  const existing = await templateRepo.get(id);
+  await templateRepo.delete(id);
+  return existing;
 }
 
 // ─── Heaviest set lookup ───
@@ -82,7 +85,8 @@ export async function getHeaviestSetForExercise(
 }
 
 /**
- * Clears all data from both stores. Used for import/replace and settings reset.
+ * Clears all user data from the IndexedDB stores. Used by import/replace and
+ * by Clear All Data (see `clearAllDataAndSettings`, which also resets settings).
  */
 export async function clearAllData(): Promise<void> {
   const db = await openDB();
