@@ -1,8 +1,35 @@
+import { execSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { defineConfig } from "vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { VitePWA } from "vite-plugin-pwa";
+import { resolveAppVersion } from "./src/lib/app-version";
+
+const packageVersion = (
+  JSON.parse(
+    readFileSync(new URL("./package.json", import.meta.url), "utf-8"),
+  ) as { version: string }
+).version;
+
+/** Nearest Git tag (`v1.2.3`), or null when unavailable (shallow clone / no tags). */
+function nearestGitTag(): string | null {
+  try {
+    return execSync("git describe --tags --abbrev=0", {
+      stdio: ["ignore", "pipe", "ignore"],
+    })
+      .toString()
+      .trim();
+  } catch {
+    return null;
+  }
+}
+
+const appVersion = resolveAppVersion(packageVersion, nearestGitTag());
 
 export default defineConfig({
+  define: {
+    __APP_VERSION__: JSON.stringify(appVersion),
+  },
   plugins: [
     svelte(),
     VitePWA({

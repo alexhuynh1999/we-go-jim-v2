@@ -178,7 +178,7 @@
     </div>
   </section>
 
-  <p class="version">We Go Jim v0.1.0</p>
+  <p class="version">We Go Jim v{__APP_VERSION__}</p>
 </div>
 
 <style>
