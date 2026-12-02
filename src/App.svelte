@@ -689,6 +689,8 @@
     display: flex;
     align-items: flex-end;
     justify-content: center;
+    /* Lift the sheet above the on-screen keyboard (see keyboard-inset.ts). */
+    padding-bottom: var(--keyboard-inset, 0px);
   }
 
   .picker-sheet {
@@ -697,6 +699,7 @@
     width: 100%;
     max-width: 480px;
     max-height: 85vh;
+    max-height: min(85vh, calc(100dvh - var(--keyboard-inset, 0px) - 16px));
     display: flex;
     flex-direction: column;
     overflow: hidden;

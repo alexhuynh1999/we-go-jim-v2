@@ -125,7 +125,8 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 16px;
+    /* Lift the modal above the on-screen keyboard (see keyboard-inset.ts). */
+    padding: 16px 16px calc(16px + var(--keyboard-inset, 0px));
   }
 
   .modal-sheet {
@@ -134,6 +135,7 @@
     width: 100%;
     max-width: 480px;
     max-height: 85vh;
+    max-height: min(85vh, calc(100dvh - var(--keyboard-inset, 0px) - 32px));
     overflow-y: auto;
     padding: 24px;
     box-shadow: 0 8px 40px rgba(0, 0, 0, 0.12);
