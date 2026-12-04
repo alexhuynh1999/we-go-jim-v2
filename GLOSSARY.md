@@ -26,4 +26,12 @@ A **WorkoutSession** started without a **WorkoutTemplate**.
 A **WorkoutSession** whose `endedAt` is null and that has been persisted so the user can continue it after leaving the app.
 
 **Exercise Catalog**:
-The combined set of built-in and custom exercises available when building templates or starting workouts.
+The combined set of **Built-in Exercises** and **Custom Exercises** available when building templates or starting workouts.
+
+**Built-in Exercise**:
+An **Exercise** that ships with the app as seed data. A built-in can be hidden but never deleted.
+_Avoid_: default exercise, stock exercise
+
+**Custom Exercise**:
+An **Exercise** authored by the user, stored alongside the built-ins in the **Exercise Catalog**. A custom exercise is hard-deletable.
+_Avoid_: user exercise (the raw `source` value is `user`), personal exercise

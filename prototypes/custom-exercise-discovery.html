@@ -1,0 +1,377 @@
+<!doctype html>
+<!--
+  PROTOTYPE — throwaway. Not production code, no tests, no persistence.
+  Flow walkthrough for decision 007 (custom exercise discovery).
+
+  Question it answers: does "create a custom exercise from inside the picker,
+  auto-add it, and return to where you were" feel right? State is in memory.
+
+  Open directly in a browser. Use ?placement=both|empty|bottom to switch the
+  prompt placement variant (decision says "both", the other two are here to
+  sanity-check it).
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Prototype — custom exercise discovery</title>
+<style>
+  :root{
+    --bg:#fcf9f8; --surface:#fcf9f8; --surface-container-low:#f6f3f2;
+    --surface-container:#f0eded; --surface-container-high:#eae7e7;
+    --on-surface:#1b1c1c; --on-surface-variant:#434843;
+    --outline:#737872; --outline-variant:#c3c8c1;
+    --primary:#334537; --on-primary:#fff;
+    --primary-fixed:#d3e8d5; --on-primary-fixed:#0e1f13;
+    --error:#ba1a1a; --error-container:#ffdad6;
+    --radius-md:.5rem; --radius-lg:.75rem; --radius-xl:1rem; --radius-2xl:1.5rem; --radius-full:9999px;
+    --shadow-lg:0 12px 32px rgba(0,0,0,.14);
+    --font-body:'Inter',system-ui,sans-serif; --font-display:Georgia,'Source Serif 4',serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:#e7e3e0;color:var(--on-surface);font-family:var(--font-body);min-height:100vh}
+  .proto-banner{position:sticky;top:0;z-index:50;background:#3a2f14;color:#ffe9a8;font-size:12px;padding:8px 14px;letter-spacing:.02em}
+  .stage{display:flex;gap:24px;align-items:flex-start;justify-content:center;padding:24px 16px 120px;flex-wrap:wrap}
+  .phone{width:380px;max-width:100%;background:var(--bg);border-radius:var(--radius-2xl);box-shadow:var(--shadow-lg);overflow:hidden;border:1px solid #d9d5d2}
+  .panel{width:440px;max-width:100%;background:#fff;border-radius:var(--radius-xl);box-shadow:var(--shadow-lg);padding:16px 18px;border:1px solid #d9d5d2}
+  .panel h2{margin:0 0 8px;font-size:15px}
+  .panel h3{margin:18px 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--outline)}
+  pre{background:#1b1c1c;color:#d3e8d5;border-radius:var(--radius-md);padding:10px 12px;font-size:12px;overflow:auto;margin:0;max-height:240px}
+  .log{font-size:12.5px;line-height:1.55;max-height:150px;overflow:auto}
+  .log div{padding:3px 0;border-bottom:1px solid #eee}
+  .log b{color:var(--primary)}
+  .stepbox{background:var(--surface-container-low);border-radius:var(--radius-md);padding:10px 12px;font-size:13px;margin-bottom:10px}
+  button{font-family:var(--font-body);cursor:pointer}
+  .btn{padding:8px 14px;border:none;border-radius:var(--radius-md);background:var(--primary);color:#fff;font-size:13px;font-weight:600}
+  .btn.ghost{background:var(--surface-container);color:var(--on-surface-variant)}
+  .btn:disabled{opacity:.4;cursor:not-allowed}
+
+  /* ── picker chrome (mirrors ExercisePickerInline) ── */
+  .picker-header{display:flex;align-items:center;justify-content:space-between;padding:16px 18px 12px;border-bottom:1px solid var(--outline-variant)}
+  .picker-title{font-family:var(--font-display);font-size:20px;font-weight:500;margin:0}
+  .picker-count{font-size:12px;color:var(--on-surface-variant)}
+  .search-wrap{display:flex;align-items:center;gap:8px;padding:12px 18px;border-bottom:1px solid var(--outline-variant)}
+  .search-icon{font-size:18px;color:var(--outline)}
+  .search-input{flex:1;border:none;background:transparent;padding:6px 0;font-size:15px;color:var(--on-surface);outline:none}
+  .search-input::placeholder{color:var(--outline)}
+  .list{max-height:330px;overflow-y:auto;padding:6px 0}
+  .item{display:flex;align-items:center;justify-content:space-between;width:100%;padding:11px 18px;border:none;background:transparent;text-align:left;font-family:var(--font-body)}
+  .item:hover{background:var(--surface-container-low)}
+  .item-name{font-size:14.5px;font-weight:500}
+  .item-meta{font-size:11px;color:var(--on-surface-variant)}
+  .badge{display:inline-block;font-size:9px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:1px 5px;border-radius:4px;margin-left:5px;vertical-align:middle}
+  .badge.custom{color:var(--primary);background:var(--primary-fixed)}
+  .badge.builtin{color:#845333;background:#ffdbc8}
+  .tick{color:var(--primary);font-size:19px}
+  .plus{color:var(--outline);font-size:19px}
+
+  .no-results{padding:20px 18px 6px;text-align:center;color:var(--on-surface-variant);font-size:13px}
+  .no-results .icon{display:block;font-size:26px;color:var(--outline);margin-bottom:4px}
+
+  .cta-row{display:flex;align-items:center;gap:10px;width:calc(100% - 24px);margin:8px 12px;padding:12px 14px;border:1px dashed var(--outline-variant);border-radius:var(--radius-lg);background:var(--surface-container-low);text-align:left;font-family:var(--font-body)}
+  .cta-row:hover{background:var(--surface-container)}
+  .cta-icon{color:var(--primary);font-size:20px}
+  .cta-text{flex:1;display:flex;flex-direction:column}
+  .cta-primary{font-size:13.5px;font-weight:600;color:var(--on-surface)}
+  .cta-action{font-size:12px;color:var(--primary);font-weight:600}
+
+  .footer{padding:12px 18px;border-top:1px solid var(--outline-variant)}
+  .footer .btn{width:100%;padding:12px}
+
+  /* ── form overlay (mirrors CustomExerciseForm) ── */
+  .overlay{position:absolute;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:flex-end}
+  .sheet{background:var(--surface);border-radius:var(--radius-2xl) var(--radius-2xl) 0 0;width:100%;max-height:92%;display:flex;flex-direction:column;overflow:hidden}
+  .sheet-header{display:flex;align-items:center;justify-content:space-between;padding:16px 18px 12px;border-bottom:1px solid var(--outline-variant)}
+  .sheet-title{font-family:var(--font-display);font-size:20px;font-weight:500;margin:0}
+  .x{border:none;background:var(--surface-container-low);width:32px;height:32px;border-radius:var(--radius-full);font-size:16px;color:var(--on-surface-variant)}
+  .sheet-body{padding:14px 18px;overflow-y:auto}
+  .field-label{display:block;font-size:13px;font-weight:600;margin-bottom:4px}
+  .hint{font-size:11.5px;color:var(--on-surface-variant);margin:0 0 8px}
+  .text-input{width:100%;padding:11px 13px;border:1px solid var(--outline-variant);border-radius:var(--radius-md);background:var(--surface-container-low);font-size:15px;outline:none;font-family:var(--font-body)}
+  .text-input:focus{border-color:var(--primary)}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:14px}
+  .chip{padding:5px 12px;border:1px solid var(--outline-variant);border-radius:var(--radius-full);background:var(--surface);font-size:12.5px;color:var(--on-surface-variant)}
+  .chip.on{background:var(--primary-fixed);border-color:var(--primary);color:var(--on-primary-fixed)}
+  .warn{display:flex;align-items:center;gap:10px;background:#fff3e0;border:1px solid #f0c48a;border-radius:var(--radius-md);padding:9px 11px;font-size:12.5px;margin:2px 0 12px}
+  .warn .btn{padding:5px 10px;font-size:12px;margin-left:auto;white-space:nowrap}
+  .sheet-footer{padding:12px 18px;border-top:1px solid var(--outline-variant)}
+
+  /* ── floating variant bar ── */
+  .variant-bar{position:fixed;bottom:0;left:0;right:0;background:#1b1c1c;color:#fff;display:flex;gap:8px;align-items:center;justify-content:center;padding:10px;font-size:12px;z-index:80}
+  .variant-bar button{padding:6px 12px;border-radius:var(--radius-full);border:1px solid #555;background:transparent;color:#ddd;font-size:12px}
+  .variant-bar button.on{background:var(--primary-fixed);color:var(--on-primary-fixed);border-color:var(--primary-fixed);font-weight:700}
+</style>
+</head>
+<body>
+<div class="proto-banner">PROTOTYPE — throwaway, in-memory, not production. Decision 007: custom exercise discovery.</div>
+
+<div class="stage">
+  <!-- ── app / picker panel ── -->
+  <div class="phone" id="phone"></div>
+
+  <!-- ── inspector ── -->
+  <div class="panel">
+    <h2>Guided walkthrough</h2>
+    <div class="stepbox" id="stepbox"></div>
+    <button class="btn" id="nextStep">Next step ▶</button>
+    <button class="btn ghost" id="reset">Reset</button>
+
+    <h3>Action log</h3>
+    <div class="log" id="log"></div>
+
+    <h3>State</h3>
+    <pre id="state"></pre>
+  </div>
+</div>
+
+<div class="variant-bar">
+  placement:
+  <button data-v="bottom">bottom-only (decision)</button>
+  <button data-v="both">both</button>
+  <button data-v="empty">empty-only</button>
+</div>
+
+<script>
+/* ───────────────────────────── model (in-memory) ─────────────────────────── */
+const BUILTINS = [
+  { id:'b1', name:'Bench Press', source:'builtin' },
+  { id:'b2', name:'Back Squat', source:'builtin' },
+  { id:'b3', name:'Deadlift', source:'builtin' },
+  { id:'b4', name:'Overhead Press', source:'builtin' },
+  { id:'b5', name:'Barbell Row', source:'builtin' },
+  { id:'b6', name:'Pull-up', source:'builtin' },
+  { id:'b7', name:'Plank', source:'builtin' },
+  // hidden built-in — excluded from the list and the collision check (Q12)
+  { id:'bx', name:'Machine Curl', source:'builtin', hidden:true },
+];
+
+let state = {
+  customs: [],
+  selection: new Set(),          // ids added to the current picker selection
+  search: '',
+  view: 'list',                  // 'list' | 'form'
+  form: { name:'', fields:['weight','reps'], equipment:['bodyweight'] },
+  placement: new URLSearchParams(location.search).get('placement') || 'bottom',
+  seq: 0,
+  log: [],
+};
+let stepIndex = 0;
+
+const visibleCatalog = () =>
+  [...BUILTINS.filter(b => !b.hidden), ...state.customs];
+
+const filtered = () => {
+  const q = state.search.trim().toLowerCase();
+  const all = visibleCatalog();
+  return q ? all.filter(e => e.name.toLowerCase().includes(q)) : all;
+};
+
+const collision = () => {
+  const q = state.form.name.trim().toLowerCase();
+  if (!q) return null;
+  return visibleCatalog().find(e => e.name.toLowerCase() === q) || null;
+};
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function say(msg){ state.log.unshift(msg); }
+function addToSelection(id){ state.selection.add(id); }
+function goList(){ state.view = 'list'; }
+
+/* ───────────────────────────── actions ───────────────────────────────────── */
+function setSearch(v){ state.search = v; render(); }
+function toggleSelect(id){ state.selection.has(id) ? state.selection.delete(id) : addToSelection(id); render(); }
+
+function openForm(){
+  // Q7: no pre-fill — name always starts empty
+  state.form = { name:'', fields:['weight','reps'], equipment:['bodyweight'] };
+  state.view = 'form';
+  say('Opened <b>CustomExerciseForm</b> stacked over the picker (name empty).');
+  render();
+}
+function setFormName(v){ state.form.name = v; render(); }
+function closeForm(){ goList(); say('Form cancelled → back to the picker.'); render(); }
+
+function saveForm(){
+  const name = state.form.name.trim();
+  if (!name) return;
+  const ex = { id:'u'+(++state.seq), name, source:'user' };
+  state.customs.push(ex);
+  addToSelection(ex.id);                 // Q6: auto-add
+  state.search = '';                     // Q6: clear the failed query so the row is visible
+  say('Saved custom <b>"'+esc(name)+'"</b> → auto-added to selection → back to the picker.');
+  goList();
+  render();
+}
+function useExisting(ex){
+  addToSelection(ex.id);                 // Q11: complete the pick with the existing one
+  state.search = '';                     // so the added row is visible on return
+  goList();
+  say('Collision → <b>[Use existing]</b> added "'+esc(ex.name)+'" → back to the picker.');
+  render();
+}
+function pickExercise(ex){
+  if (state.selection.has(ex.id)) { say('Removed "'+esc(ex.name)+'" from selection.'); }
+  else { say('Added "'+esc(ex.name)+'"'+(ex.source==='user'?' (custom)':'')+'.'); }
+  toggleSelect(ex.id);
+}
+
+/* ───────────────────────────── render ────────────────────────────────────── */
+function render(){
+  document.querySelectorAll('.variant-bar button').forEach(b =>
+    b.classList.toggle('on', b.dataset.v === state.placement));
+
+  // preserve focus/caret across the innerHTML swap (typing re-renders)
+  const active = document.activeElement;
+  const focusKey = active && active.dataset
+    ? (active.dataset.search ? 'search' : active.dataset.formname ? 'formname' : null)
+    : null;
+  const caret = active && active.selectionStart != null ? active.selectionStart : null;
+
+  const items = filtered();
+  const showCta =
+    state.placement === 'both' ||
+    state.placement === 'bottom' ||
+    (state.placement === 'empty' && items.length === 0);
+
+  const showEmptyText = items.length === 0 && state.placement !== 'bottom';
+
+  const rows = items.map(e => `
+    <button class="item" data-pick="${e.id}">
+      <span>
+        <span class="item-name">${esc(e.name)}</span>
+        ${e.source === 'user' ? '<span class="badge custom">Custom</span>' : '<span class="badge builtin">Built-in</span>'}
+      </span>
+      <span class="${state.selection.has(e.id) ? 'tick' : 'plus'}">${state.selection.has(e.id) ? '✓' : '＋'}</span>
+    </button>`).join('');
+
+  const cta = showCta ? `
+    <button class="cta-row" data-cta="1">
+      <span class="cta-icon">＋</span>
+      <span class="cta-text">
+        <span class="cta-primary">Can't find what you're looking for?</span>
+        <span class="cta-action">Add custom exercise</span>
+      </span>
+    </button>` : '';
+
+  const list = `
+    <div class="search-wrap">
+      <span class="search-icon">⌕</span>
+      <input class="search-input" placeholder="Search exercises…" value="${esc(state.search)}" data-search="1" />
+    </div>
+    <div class="list">
+      ${showEmptyText ? `<div class="no-results"><span class="icon">⌕</span>No exercises found for "${esc(state.search)}"</div>` : ''}
+      ${rows}
+      ${cta}
+    </div>
+    <div class="footer"><button class="btn" data-done="1">Done Adding</button></div>`;
+
+  const warn = (() => {
+    const c = collision();
+    if (!c) return '';
+    return `<div class="warn">⚠️ "<b>${esc(state.form.name)}</b>" already exists.
+      <button class="btn" data-use="${c.id}">Use existing</button></div>`;
+  })();
+
+  const form = `
+    <div class="overlay">
+      <div class="sheet">
+        <div class="sheet-header">
+          <h3 class="sheet-title">Create Exercise</h3>
+          <button class="x" data-cancel="1">✕</button>
+        </div>
+        <div class="sheet-body">
+          <label class="field-label">Exercise Name</label>
+          <input class="text-input" placeholder="e.g. Bulgarian Split Squat" value="${esc(state.form.name)}" data-formname="1" />
+          <p class="hint" style="margin-top:12px">Input fields (fixed set)</p>
+          <div class="chips">
+            ${['weight','reps','time','distance','notes'].map(f => `<span class="chip ${state.form.fields.includes(f)?'on':''}">${f}</span>`).join('')}
+          </div>
+          <p class="hint">Equipment</p>
+          <div class="chips">
+            ${['barbell','dumbbell','machine','cable','bodyweight','kettlebell','other'].map(f => `<span class="chip ${state.form.equipment.includes(f)?'on':''}">${f}</span>`).join('')}
+          </div>
+          ${warn}
+        </div>
+        <div class="sheet-footer">
+          <button class="btn" style="width:100%;padding:12px" data-save="1" ${state.form.name.trim()?'':'disabled'}>Save Exercise</button>
+        </div>
+      </div>
+    </div>`;
+
+  document.getElementById('phone').innerHTML = `
+    <div class="picker-header">
+      <h3 class="picker-title">Add Exercises</h3>
+      <span class="picker-count">${state.selection.size} selected</span>
+    </div>
+    ${list}
+    ${state.view === 'form' ? form : ''}`;
+
+  // inspector
+  document.getElementById('state').textContent = JSON.stringify({
+    placement: state.placement,
+    view: state.view,
+    search: state.search,
+    formName: state.form.name,
+    collision: collision()?.name ?? null,
+    selection: [...state.selection],
+    customs: state.customs.map(c => c.name),
+    hiddenBuiltin: BUILTINS.filter(b => b.hidden).map(b => b.name),
+  }, null, 2);
+  document.getElementById('log').innerHTML = state.log.slice(0, 12).map(l => '<div>'+l+'</div>').join('') || '<div style="color:#999">(no actions yet)</div>';
+
+  if (focusKey) {
+    const el = document.querySelector('[data-' + focusKey + ']');
+    if (el) { el.focus(); if (caret != null && el.setSelectionRange) el.setSelectionRange(caret, caret); }
+  }
+}
+
+/* ───────────────────────────── events ────────────────────────────────────── */
+document.getElementById('phone').addEventListener('input', e => {
+  if (e.target.matches('[data-search]')) setSearch(e.target.value);
+  if (e.target.matches('[data-formname]')) setFormName(e.target.value);
+});
+document.getElementById('phone').addEventListener('click', e => {
+  const t = e.target.closest('button');
+  if (!t) return;
+  if (t.matches('[data-cta]')) return openForm();
+  if (t.matches('[data-done]')) return say('Done Adding (picker closes with '+state.selection.size+' selected).') , render();
+  if (t.matches('[data-cancel]')) return closeForm();
+  if (t.matches('[data-save]')) return saveForm();
+  if (t.dataset.use) return useExisting(visibleCatalog().find(x => x.id === t.dataset.use));
+  if (t.dataset.pick) return pickExercise(visibleCatalog().find(x => x.id === t.dataset.pick));
+});
+document.querySelector('.variant-bar').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  state.placement = b.dataset.v;
+  history.replaceState(null, '', '?placement=' + b.dataset.v);
+  say('Placement variant → <b>'+b.dataset.v+'</b>.');
+  render();
+});
+
+/* ───────────────────────────── guided walkthrough ────────────────────────── */
+const STEPS = [
+  { text:'① The user searches for something the catalog does not have. The CTA row is the last item and is always present — here it sits alone under the search box (bottom-only, no separate empty state).',
+    run(){ state.search = 'Bulgarian split squat'; } },
+  { text:'② Tap the “Add custom exercise” prompt. (Note: the name field is empty — decision Q7.)',
+    run(){ openForm(); } },
+  { text:'③ They type “Bench Press”, which already exists in the visible catalog → warn, do not block (Q8).',
+    run(){ setFormName('Bench Press'); } },
+  { text:'④ Tap [Use existing] → the existing exercise is added and we return to the picker (Q11).',
+    run(){ useExisting(visibleCatalog().find(x => x.name === 'Bench Press')); } },
+  { text:'⑤ Reopen and save a genuinely new name → it is auto-added and we return (Q6).',
+    run(){ openForm(); setFormName('Bulgarian Split Squat'); saveForm(); } },
+  { text:'⑥ Collision check ignores hidden built-ins: type “Machine Curl” (a hidden built-in) → no warning, save still allowed (Q12).',
+    run(){ openForm(); setFormName('Machine Curl'); } },
+];
+const btn = document.getElementById('nextStep');
+function renderStep(){
+  document.getElementById('stepbox').textContent = stepIndex < STEPS.length ? STEPS[stepIndex].text : 'Walkthrough complete. Free-play with the controls.';
+  btn.disabled = stepIndex >= STEPS.length;
+}
+btn.addEventListener('click', () => { if (stepIndex >= STEPS.length) return; STEPS[stepIndex].run(); stepIndex++; render(); renderStep(); });
+document.getElementById('reset').addEventListener('click', () => location.reload());
+
+render(); renderStep();
+</script>
+</body>
+</html>
