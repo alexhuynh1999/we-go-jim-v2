@@ -45,25 +45,23 @@
       return;
     }
     exercises = [...exercises, exercise];
-    search = "";
-    showCreateForm = false;
-    onAdd(exercise);
-    await scrollToExercise(exercise.id);
+    await finishAdd(exercise);
   }
 
   async function handleUseExisting(exercise: Exercise) {
+    await finishAdd(exercise);
+  }
+
+  // Shared tail for both paths: mark the row added, clear the search, and land
+  // on it so its ✓ is actually visible (the catalog appends custom exercises
+  // after the built-ins, and "Use existing" can point at any row).
+  async function finishAdd(exercise: Exercise) {
     onAdd(exercise);
     search = "";
     showCreateForm = false;
-    await scrollToExercise(exercise.id);
-  }
-
-  // Land on the row so its ✓ is actually visible (the catalog appends custom
-  // exercises after the built-ins).
-  async function scrollToExercise(id: string) {
     await tick();
     listEl
-      ?.querySelector(`[data-exercise-id="${id}"]`)
+      ?.querySelector(`[data-exercise-id="${exercise.id}"]`)
       ?.scrollIntoView?.({ block: "nearest" });
   }
 </script>

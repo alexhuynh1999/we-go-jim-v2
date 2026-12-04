@@ -121,9 +121,12 @@
           bind:value={name}
         />
         {#if duplicate}
-          <div class="duplicate-warning">
-            <span class="duplicate-warning-icon material-symbols-outlined">info</span>
-            <span class="duplicate-warning-text">"{name.trim()}" already exists.</span>
+          <div class="duplicate-warning" role="status">
+            <span
+              class="duplicate-warning-icon material-symbols-outlined"
+              aria-hidden="true"
+            >info</span>
+            <span class="duplicate-warning-text">"{name.trim()}" already exists —</span>
             <button
               type="button"
               class="use-existing-btn"
