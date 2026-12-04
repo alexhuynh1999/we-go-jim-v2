@@ -48,12 +48,22 @@
     search = "";
     showCreateForm = false;
     onAdd(exercise);
+    await scrollToExercise(exercise.id);
+  }
 
-    // Land on the new row so its ✓ is actually visible (the catalog appends
-    // custom exercises after the built-ins).
+  async function handleUseExisting(exercise: Exercise) {
+    onAdd(exercise);
+    search = "";
+    showCreateForm = false;
+    await scrollToExercise(exercise.id);
+  }
+
+  // Land on the row so its ✓ is actually visible (the catalog appends custom
+  // exercises after the built-ins).
+  async function scrollToExercise(id: string) {
     await tick();
     listEl
-      ?.querySelector(`[data-exercise-id="${exercise.id}"]`)
+      ?.querySelector(`[data-exercise-id="${id}"]`)
       ?.scrollIntoView?.({ block: "nearest" });
   }
 </script>
@@ -112,6 +122,8 @@
   <CustomExerciseForm
     onSave={handleCreate}
     onCancel={() => (showCreateForm = false)}
+    existingExercises={exercises}
+    onUseExisting={handleUseExisting}
   />
 {/if}
 

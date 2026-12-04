@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { render, fireEvent, waitFor } from "@testing-library/svelte";
 import "fake-indexeddb/auto";
 import ExerciseSearchList from "./ExerciseSearchList.svelte";
-import { saveCustomExercise, listExercises, getCustomExercises } from "./exercise-store";
+import { saveCustomExercise, listExercises, getCustomExercises, hideBuiltinExercise } from "./exercise-store";
 import type { Exercise } from "./types";
 
 const BENCH_BARBELL_ID = "a1b2c3d4-0001-4000-8000-000000000001";
@@ -224,5 +224,78 @@ describe("ExerciseSearchList", () => {
     await waitFor(() =>
       expect(names(second.container)).toContain("Zercher Squat"),
     );
+  });
+
+  it("warns when the typed name matches the visible catalog", async () => {
+    await saveCustomExercise(custom()); // "Zercher Squat"
+    const { container } = render(ExerciseSearchList, { props: { onAdd: vi.fn() } });
+    await waitFor(() => expect(names(container)).toContain("Zercher Squat"));
+
+    await fireEvent.click(container.querySelector(".cta-row")!);
+    const nameInput = container.querySelector<HTMLInputElement>("#exercise-name")!;
+
+    await fireEvent.input(nameInput, { target: { value: "zercher squat" } });
+    expect(container.querySelector(".duplicate-warning")).toBeTruthy();
+    expect(container.querySelector(".use-existing-btn")).toBeTruthy();
+
+    await fireEvent.input(nameInput, { target: { value: "Unique Lift" } });
+    expect(container.querySelector(".duplicate-warning")).toBeNull();
+  });
+
+  it("still allows saving a duplicate name", async () => {
+    await saveCustomExercise(custom());
+    const onAdd = vi.fn();
+    const { container } = render(ExerciseSearchList, { props: { onAdd } });
+    await waitFor(() => expect(names(container)).toContain("Zercher Squat"));
+
+    await fireEvent.click(container.querySelector(".cta-row")!);
+    await fireEvent.input(container.querySelector("#exercise-name")!, {
+      target: { value: "Zercher Squat" },
+    });
+    expect(container.querySelector(".duplicate-warning")).toBeTruthy();
+    await fireEvent.click(container.querySelector(".save-btn")!);
+
+    await waitFor(() => expect(onAdd).toHaveBeenCalledTimes(1));
+    expect(container.querySelector(".form-sheet")).toBeNull();
+    const stored = await getCustomExercises();
+    expect(stored.filter((e) => e.name === "Zercher Squat")).toHaveLength(2);
+  });
+
+  it("adds the matched exercise via Use existing without creating a duplicate", async () => {
+    const existing = custom();
+    await saveCustomExercise(existing);
+    const onAdd = vi.fn();
+    const { container } = render(ExerciseSearchList, { props: { onAdd } });
+    await waitFor(() => expect(names(container)).toContain("Zercher Squat"));
+
+    await fireEvent.input(searchInput(container), { target: { value: "Zercher" } });
+    await fireEvent.click(container.querySelector(".cta-row")!);
+    await fireEvent.input(container.querySelector("#exercise-name")!, {
+      target: { value: "Zercher Squat" },
+    });
+    await fireEvent.click(container.querySelector(".use-existing-btn")!);
+
+    expect(onAdd).toHaveBeenCalledTimes(1);
+    expect(onAdd.mock.calls[0]![0]).toMatchObject({
+      id: existing.id,
+      name: "Zercher Squat",
+    });
+    expect(container.querySelector(".form-sheet")).toBeNull();
+    expect(searchInput(container).value).toBe("");
+    expect(await getCustomExercises()).toHaveLength(1);
+  });
+
+  it("ignores hidden built-in exercises when checking for duplicates", async () => {
+    await hideBuiltinExercise(BENCH_BARBELL_ID); // "Bench Press (Barbell)"
+    const { container } = render(ExerciseSearchList, { props: { onAdd: vi.fn() } });
+    await waitFor(() =>
+      expect(container.querySelectorAll(".exercise-item").length).toBeGreaterThan(0),
+    );
+
+    await fireEvent.click(container.querySelector(".cta-row")!);
+    await fireEvent.input(container.querySelector("#exercise-name")!, {
+      target: { value: "Bench Press (Barbell)" },
+    });
+    expect(container.querySelector(".duplicate-warning")).toBeNull();
   });
 });

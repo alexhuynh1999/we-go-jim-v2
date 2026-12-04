@@ -5,6 +5,8 @@
   let {
     onSave = (_: Exercise) => {},
     onCancel = () => {},
+    existingExercises = [] as Exercise[],
+    onUseExisting = (_: Exercise) => {},
   } = $props();
 
   const ALL_FIELDS: { value: Field; label: string }[] = [
@@ -88,6 +90,14 @@
   }
 
   const isValid = $derived(name.trim().length > 0);
+
+  const duplicate = $derived(
+    name.trim() === ""
+      ? null
+      : (existingExercises.find(
+          (e) => e.name.toLowerCase() === name.trim().toLowerCase(),
+        ) ?? null),
+  );
 </script>
 
 <div class="form-overlay" onclick={(e) => e.target === e.currentTarget && onCancel()} role="dialog" aria-label="Create custom exercise" tabindex="-1" onkeydown={(e) => e.key === 'Escape' && onCancel()}>
@@ -110,6 +120,19 @@
           placeholder="e.g. Bulgarian Split Squat"
           bind:value={name}
         />
+        {#if duplicate}
+          <div class="duplicate-warning">
+            <span class="duplicate-warning-icon material-symbols-outlined">info</span>
+            <span class="duplicate-warning-text">"{name.trim()}" already exists.</span>
+            <button
+              type="button"
+              class="use-existing-btn"
+              onclick={() => onUseExisting(duplicate)}
+            >
+              Use existing
+            </button>
+          </div>
+        {/if}
       </div>
 
       <!-- Fields (fixed order: weight, reps, time, distance, notes) -->
@@ -300,6 +323,44 @@
   }
   .text-input::placeholder {
     color: var(--outline, #737872);
+  }
+
+  .duplicate-warning {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+    padding: 8px 10px;
+    border: 1px solid var(--outline-variant, #c3c8c1);
+    border-radius: var(--radius-md, 0.5rem);
+    background: var(--surface-container, #f0eded);
+    font-size: 12.5px;
+    color: var(--on-surface-variant, #434843);
+    font-family: var(--font-body, Inter, sans-serif);
+  }
+  .duplicate-warning-icon {
+    flex-shrink: 0;
+    font-size: 16px;
+    color: var(--tertiary, #444138);
+  }
+  .duplicate-warning-text {
+    flex: 1;
+    min-width: 0;
+  }
+  .use-existing-btn {
+    flex-shrink: 0;
+    padding: 5px 10px;
+    border: none;
+    border-radius: var(--radius-md, 0.5rem);
+    background: var(--primary, #334537);
+    color: var(--on-primary, #fff);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: var(--font-body, Inter, sans-serif);
+  }
+  .use-existing-btn:hover {
+    opacity: 0.9;
   }
 
   .text-area {
