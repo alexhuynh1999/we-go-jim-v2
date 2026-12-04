@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import type { Exercise } from "./types";
-  import { listExercises } from "./exercise-store";
+  import { listExercises, saveCustomExercise } from "./exercise-store";
+  import CustomExerciseForm from "./CustomExerciseForm.svelte";
 
   let {
     addedIds = new Set<string>(),
@@ -18,6 +19,7 @@
   let exercises = $state<Exercise[]>([]);
   let search = $state("");
   let loading = $state(true);
+  let showCreateForm = $state(false);
 
   onMount(async () => {
     exercises = await listExercises();
@@ -31,6 +33,21 @@
           e.name.toLowerCase().includes(search.toLowerCase()),
         ),
   );
+
+  async function handleCreate(exercise: Exercise) {
+    // Strip Svelte $state proxies — IndexedDB's structured clone cannot
+    // serialize reactive Proxy objects (same fix as #14).
+    const clean: Exercise = JSON.parse(JSON.stringify(exercise));
+    try {
+      await saveCustomExercise(clean);
+    } catch (e) {
+      console.error("Failed to save custom exercise:", e);
+    }
+    exercises = [...exercises, clean];
+    search = "";
+    showCreateForm = false;
+    onAdd(clean);
+  }
 </script>
 
 <div class="search-wrap">
@@ -71,15 +88,23 @@
         {/if}
       </button>
     {/each}
-
-    {#if filteredExercises.length === 0}
-      <div class="no-results">
-        <span class="material-symbols-outlined no-results-icon">search_off</span>
-        <p>No exercises found for "{search}"</p>
-      </div>
-    {/if}
   {/if}
+
+  <button class="cta-row" onclick={() => (showCreateForm = true)}>
+    <span class="cta-icon material-symbols-outlined">add</span>
+    <span class="cta-text">
+      <span class="cta-primary">Can't find what you're looking for?</span>
+      <span class="cta-action">Add custom exercise</span>
+    </span>
+  </button>
 </div>
+
+{#if showCreateForm}
+  <CustomExerciseForm
+    onSave={handleCreate}
+    onCancel={() => (showCreateForm = false)}
+  />
+{/if}
 
 <style>
   .search-wrap {
@@ -177,7 +202,6 @@
     color: var(--primary, #334537);
   }
 
-  .no-results,
   .loading {
     display: flex;
     flex-direction: column;
@@ -188,8 +212,43 @@
     font-size: 14px;
     font-family: var(--font-body, Inter, sans-serif);
   }
-  .no-results-icon {
-    font-size: 32px;
-    color: var(--outline, #737872);
+
+  .cta-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: calc(100% - 24px);
+    margin: 8px 12px;
+    padding: 12px 14px;
+    border: 1px dashed var(--outline-variant, #c3c8c1);
+    border-radius: var(--radius-lg, 0.75rem);
+    background: var(--surface-container-low, #f6f3f2);
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.15s;
+    font-family: var(--font-body, Inter, sans-serif);
+  }
+  .cta-row:hover {
+    background: var(--surface-container, #f0eded);
+  }
+  .cta-icon {
+    color: var(--primary, #334537);
+    font-size: 20px;
+  }
+  .cta-text {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+  .cta-primary {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--on-surface, #1b1c1c);
+  }
+  .cta-action {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--primary, #334537);
   }
 </style>

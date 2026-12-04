@@ -30,6 +30,15 @@ describe("ExercisePickerInline", () => {
     );
   });
 
+  it("shows the Add custom exercise CTA (bottom-only)", async () => {
+    const { container } = render(ExercisePickerInline, { props: { onAdd: vi.fn() } });
+    await waitFor(() =>
+      expect(container.querySelectorAll(".exercise-item").length).toBeGreaterThan(0),
+    );
+    expect(container.querySelector(".cta-row")).toBeTruthy();
+    expect(container.querySelector(".no-results")).toBeNull();
+  });
+
   it("does not show a Custom badge (inline rendering is preserved)", async () => {
     await saveCustomExercise(custom);
     const { container } = render(ExercisePickerInline, { props: { onAdd: vi.fn() } });

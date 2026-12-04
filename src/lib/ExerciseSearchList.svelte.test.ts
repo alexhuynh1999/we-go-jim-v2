@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { render, fireEvent, waitFor } from "@testing-library/svelte";
 import "fake-indexeddb/auto";
 import ExerciseSearchList from "./ExerciseSearchList.svelte";
-import { saveCustomExercise } from "./exercise-store";
+import { saveCustomExercise, listExercises, getCustomExercises } from "./exercise-store";
 import type { Exercise } from "./types";
 
 const BENCH_BARBELL_ID = "a1b2c3d4-0001-4000-8000-000000000001";
@@ -57,7 +57,19 @@ describe("ExerciseSearchList", () => {
     });
   });
 
-  it("shows a no-results message when nothing matches", async () => {
+  it("renders the Add custom exercise CTA as the last row", async () => {
+    const { container } = render(ExerciseSearchList, { props: { onAdd: vi.fn() } });
+    await waitFor(() =>
+      expect(container.querySelectorAll(".exercise-item").length).toBeGreaterThan(0),
+    );
+
+    const last = container.querySelector(".exercise-list")!.lastElementChild!;
+    expect(last.classList.contains("cta-row")).toBe(true);
+    expect(last.textContent).toContain("Can't find what you're looking for?");
+    expect(last.textContent).toContain("Add custom exercise");
+  });
+
+  it("shows the CTA when nothing matches, with no empty-state block", async () => {
     const { container } = render(ExerciseSearchList, { props: { onAdd: vi.fn() } });
     await waitFor(() =>
       expect(container.querySelectorAll(".exercise-item").length).toBeGreaterThan(0),
@@ -67,7 +79,78 @@ describe("ExerciseSearchList", () => {
       target: { value: "zzz-no-such-exercise" },
     });
 
-    await waitFor(() => expect(container.querySelector(".no-results")).toBeTruthy());
+    await waitFor(() =>
+      expect(container.querySelectorAll(".exercise-item").length).toBe(0),
+    );
+    expect(container.querySelector(".cta-row")).toBeTruthy();
+    expect(container.querySelector(".no-results")).toBeNull();
+  });
+
+  it("opens the Create Exercise form with an empty name when the CTA is tapped", async () => {
+    const { container } = render(ExerciseSearchList, { props: { onAdd: vi.fn() } });
+    await waitFor(() =>
+      expect(container.querySelectorAll(".exercise-item").length).toBeGreaterThan(0),
+    );
+
+    await fireEvent.input(searchInput(container), {
+      target: { value: "Bulgarian split squat" },
+    });
+    await fireEvent.click(container.querySelector(".cta-row")!);
+
+    const nameInput = container.querySelector<HTMLInputElement>("#exercise-name")!;
+    expect(nameInput).not.toBeNull();
+    expect(nameInput.value).toBe("");
+  });
+
+  it("saves a custom exercise, clears the search, and calls onAdd", async () => {
+    const onAdd = vi.fn();
+    const { container } = render(ExerciseSearchList, { props: { onAdd } });
+    await waitFor(() =>
+      expect(container.querySelectorAll(".exercise-item").length).toBeGreaterThan(0),
+    );
+
+    await fireEvent.input(searchInput(container), {
+      target: { value: "zzz-no-such-exercise" },
+    });
+    await fireEvent.click(container.querySelector(".cta-row")!);
+
+    const nameInput = container.querySelector<HTMLInputElement>("#exercise-name")!;
+    await fireEvent.input(nameInput, { target: { value: "Zercher Squat" } });
+    await fireEvent.click(container.querySelector(".save-btn")!);
+
+    await waitFor(() => expect(onAdd).toHaveBeenCalledTimes(1));
+    expect(onAdd.mock.calls[0]![0]).toMatchObject({
+      name: "Zercher Squat",
+      source: "user",
+    });
+
+    // form closed, search cleared, new row visible
+    expect(container.querySelector("#exercise-name")).toBeNull();
+    expect(searchInput(container).value).toBe("");
+    await waitFor(() => expect(names(container)).toContain("Zercher Squat"));
+
+    // and it is persisted
+    const stored = await listExercises();
+    expect(stored.some((e) => e.name === "Zercher Squat")).toBe(true);
+  });
+
+  it("leaves the picker unchanged when the form is cancelled", async () => {
+    const onAdd = vi.fn();
+    const { container } = render(ExerciseSearchList, { props: { onAdd } });
+    await waitFor(() =>
+      expect(container.querySelectorAll(".exercise-item").length).toBeGreaterThan(0),
+    );
+    const before = names(container).slice();
+
+    await fireEvent.click(container.querySelector(".cta-row")!);
+    expect(container.querySelector("#exercise-name")).not.toBeNull();
+
+    await fireEvent.click(container.querySelector(".cancel-btn")!);
+
+    expect(container.querySelector("#exercise-name")).toBeNull();
+    expect(onAdd).not.toHaveBeenCalled();
+    expect(names(container)).toEqual(before);
+    expect(await getCustomExercises()).toHaveLength(0);
   });
 
   it("calls onAdd with the tapped exercise", async () => {
@@ -122,5 +205,24 @@ describe("ExerciseSearchList", () => {
       r.textContent?.includes("Zercher Squat"),
     )!;
     expect(row.querySelector(".custom-badge")).toBeNull();
+  });
+
+  it("shows the saved exercise on a subsequent open", async () => {
+    const first = render(ExerciseSearchList, { props: { onAdd: vi.fn() } });
+    await waitFor(() =>
+      expect(first.container.querySelectorAll(".exercise-item").length).toBeGreaterThan(0),
+    );
+    await fireEvent.click(first.container.querySelector(".cta-row")!);
+    await fireEvent.input(first.container.querySelector("#exercise-name")!, {
+      target: { value: "Zercher Squat" },
+    });
+    await fireEvent.click(first.container.querySelector(".save-btn")!);
+    await waitFor(() => expect(names(first.container)).toContain("Zercher Squat"));
+    first.unmount();
+
+    const second = render(ExerciseSearchList, { props: { onAdd: vi.fn() } });
+    await waitFor(() =>
+      expect(names(second.container)).toContain("Zercher Squat"),
+    );
   });
 });
