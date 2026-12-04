@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import type { Exercise } from "./types";
   import { listExercises, saveCustomExercise } from "./exercise-store";
   import CustomExerciseForm from "./CustomExerciseForm.svelte";
@@ -20,6 +20,7 @@
   let search = $state("");
   let loading = $state(true);
   let showCreateForm = $state(false);
+  let listEl = $state<HTMLDivElement | null>(null);
 
   onMount(async () => {
     exercises = await listExercises();
@@ -35,18 +36,25 @@
   );
 
   async function handleCreate(exercise: Exercise) {
-    // Strip Svelte $state proxies — IndexedDB's structured clone cannot
-    // serialize reactive Proxy objects (same fix as #14).
-    const clean: Exercise = JSON.parse(JSON.stringify(exercise));
     try {
-      await saveCustomExercise(clean);
+      // The repository serialises writes through its shared storage
+      // serializer, so no proxy stripping is needed here.
+      await saveCustomExercise(exercise);
     } catch (e) {
       console.error("Failed to save custom exercise:", e);
+      return;
     }
-    exercises = [...exercises, clean];
+    exercises = [...exercises, exercise];
     search = "";
     showCreateForm = false;
-    onAdd(clean);
+    onAdd(exercise);
+
+    // Land on the new row so its ✓ is actually visible (the catalog appends
+    // custom exercises after the built-ins).
+    await tick();
+    listEl
+      ?.querySelector(`[data-exercise-id="${exercise.id}"]`)
+      ?.scrollIntoView?.({ block: "nearest" });
   }
 </script>
 
@@ -62,13 +70,14 @@
   />
 </div>
 
-<div class="exercise-list">
+<div class="exercise-list" bind:this={listEl}>
   {#if loading && showLoading}
     <div class="loading">Loading exercises…</div>
   {:else}
     {#each filteredExercises as exercise}
       <button
         class="exercise-item"
+        data-exercise-id={exercise.id}
         class:added={addedIds.has(exercise.id)}
         onclick={() => onAdd(exercise)}
       >

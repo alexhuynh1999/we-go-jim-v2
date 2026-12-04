@@ -15,7 +15,7 @@
   }
 </script>
 
-<div class="picker-overlay" onclick={(e) => e.target === e.currentTarget && onDone(e)} role="dialog" aria-label="Exercise picker" tabindex="-1" onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && onDone(e)}>
+<div class="picker-overlay" onclick={(e) => e.target === e.currentTarget && onDone(e)} role="dialog" aria-label="Exercise picker" tabindex="-1" onkeydown={(e) => e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ') && onDone(e)}>
   <div class="picker-sheet">
     <div class="picker-header">
       <h2 class="picker-title">Add Exercises</h2>

@@ -218,7 +218,7 @@
 </div>
 
 {#if showPicker}
-  <div class="picker-wrapper" onclick={(e) => e.target === e.currentTarget && (showPicker = false)} role="dialog" aria-label="Exercise picker" tabindex="-1" onkeydown={(e) => e.key === 'Escape' && (showPicker = false)}>
+  <div class="picker-wrapper" onclick={(e) => e.target === e.currentTarget && (showPicker = false)} role="dialog" aria-label="Exercise picker" tabindex="-1" onkeydown={(e) => e.target === e.currentTarget && e.key === 'Escape' && (showPicker = false)}>
     <div class="picker-sheet">
       {#key showPicker}
         <ExercisePickerInline

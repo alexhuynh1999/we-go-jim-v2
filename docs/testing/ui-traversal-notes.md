@@ -179,7 +179,7 @@ confirming whether 005 was intentionally descoped.
 - Template builder validation (`Save` disabled until name + ≥1 exercise), set
   stepper clamped 1–20, equipment select, inline picker "added" state.
 - Duplicate (uses `crypto.randomUUID`, avoids the Proxy regression), search filter,
-  no-results state.
+  and the "Can't find what you're looking for?" custom-exercise CTA.
 - Import validation: invalid JSON, major-version mismatch, and missing/empty `id`
   all fail safely without clearing existing data.
 - Exercise management: hide/unhide built-ins, delete custom, All/Built-in/Custom/Hidden.

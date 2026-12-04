@@ -467,7 +467,7 @@
 
   <!-- Exercise Picker (overlay, shown during picker phase) -->
   {#if workoutPhase === "picker"}
-    <div class="picker-overlay" onclick={(e) => e.target === e.currentTarget && startSession()} role="dialog" aria-label="Exercise picker" tabindex="-1" onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && startSession()}>
+    <div class="picker-overlay" onclick={(e) => e.target === e.currentTarget && startSession()} role="dialog" aria-label="Exercise picker" tabindex="-1" onkeydown={(e) => e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ') && startSession()}>
       <div class="picker-sheet">
         <div class="picker-header">
           <h2 class="picker-title">Add Exercises</h2>

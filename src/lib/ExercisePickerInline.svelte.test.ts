@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { render, waitFor } from "@testing-library/svelte";
+import { render, fireEvent, waitFor } from "@testing-library/svelte";
 import "fake-indexeddb/auto";
 import ExercisePickerInline from "./ExercisePickerInline.svelte";
 import { saveCustomExercise } from "./exercise-store";
@@ -37,6 +37,26 @@ describe("ExercisePickerInline", () => {
     );
     expect(container.querySelector(".cta-row")).toBeTruthy();
     expect(container.querySelector(".no-results")).toBeNull();
+  });
+
+  it("calls onAdd with the custom exercise created from the CTA", async () => {
+    const onAdd = vi.fn();
+    const { container } = render(ExercisePickerInline, { props: { onAdd } });
+    await waitFor(() =>
+      expect(container.querySelectorAll(".exercise-item").length).toBeGreaterThan(0),
+    );
+
+    await fireEvent.click(container.querySelector(".cta-row")!);
+    await fireEvent.input(container.querySelector("#exercise-name")!, {
+      target: { value: "Zercher Squat" },
+    });
+    await fireEvent.click(container.querySelector(".save-btn")!);
+
+    await waitFor(() => expect(onAdd).toHaveBeenCalledTimes(1));
+    expect(onAdd.mock.calls[0]![0]).toMatchObject({
+      name: "Zercher Squat",
+      source: "user",
+    });
   });
 
   it("does not show a Custom badge (inline rendering is preserved)", async () => {
