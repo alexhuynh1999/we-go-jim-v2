@@ -5,8 +5,10 @@
   import ExerciseCard from "./ExerciseCard.svelte";
   import ExercisePicker from "./ExercisePicker.svelte";
   import { getHeaviestSetForExercise } from "./session-store";
-  import { createRestTimer, startTimer } from "./rest-timer";
+  import { createRestTimer, startTimer, formatRestDuration } from "./rest-timer";
   import { settings } from "./settings";
+  import RestTimerDock from "./RestTimerDock.svelte";
+  import RestModal from "./RestModal.svelte";
 
   let {
     session = null as WorkoutSession | null,
@@ -15,9 +17,12 @@
   } = $props();
 
   // ─── Rest timer state ───
-  let restTimer = $state<RestTimerState>(createRestTimer(150));
-  let activeTimerExerciseIdx = $state<number | null>(null);
+  // The session's rest value is seeded from Settings when the workout opens;
+  // mid-workout changes are session-only and never written back to Settings.
+  let sessionRest = $state($settings.restTimerSeconds);
+  let restTimer = $state<RestTimerState>(createRestTimer(0));
   let restTimerStartedAt = $state<number | null>(null);
+  let showRestModal = $state(false);
   let timerInterval: ReturnType<typeof setInterval> | undefined;
 
   // Tick at ~30fps for smooth bar animation; compute remaining from wall clock
@@ -33,7 +38,6 @@
         const remaining = Math.max(0, restTimer.total - elapsedSeconds);
         if (remaining <= 0) {
           restTimer = { remaining: 0, total: restTimer.total, running: false };
-          activeTimerExerciseIdx = null;
           restTimerStartedAt = null;
         } else {
           restTimer = { ...restTimer, remaining };
@@ -44,10 +48,6 @@
         clearInterval(timerInterval);
         timerInterval = undefined;
       }
-      // Clear the active index when timer reaches 0
-      if (restTimer.remaining === 0) {
-        activeTimerExerciseIdx = null;
-      }
     }
     return () => {
       if (timerInterval) {
@@ -57,12 +57,26 @@
     };
   });
 
-  function handleCompleteSet(exIdx: number) {
-    // Start or reset the rest timer
-    const total = $settings.restTimerSeconds;
-    restTimer = startTimer(createRestTimer(total));
+  function startRest(seconds: number) {
+    restTimer = startTimer(createRestTimer(seconds));
     restTimerStartedAt = Date.now();
-    activeTimerExerciseIdx = exIdx;
+  }
+
+  function handleCompleteSet(_exIdx: number) {
+    // Auto-rest at the session value; replaces any rest already running.
+    startRest(sessionRest);
+  }
+
+  function handleModalStart(seconds: number) {
+    // Session-only: this becomes the auto-rest value for the rest of the workout.
+    sessionRest = seconds;
+    showRestModal = false;
+    startRest(seconds);
+  }
+
+  function handleStopRest() {
+    restTimer = { ...restTimer, running: false };
+    restTimerStartedAt = null;
   }
 
   let showPicker = $state(false);
@@ -176,9 +190,6 @@
         lastSessionSet={lastSessionSets.get(exercise.exerciseId) ?? null}
         totalExercises={session?.exercises.length ?? 0}
         index={exIdx}
-        showTimer={activeTimerExerciseIdx === exIdx && restTimer.running}
-        timerRemaining={restTimer.remaining}
-        timerTotal={restTimer.total}
         onUpdateSets={(sets: ExerciseSet[]) => handleUpdateSets(exIdx, sets)}
         onAddSet={(e: MouseEvent) => handleAddSet(exIdx)}
         onDeleteExercise={(e: MouseEvent) => handleDeleteExercise(exIdx)}
@@ -208,6 +219,34 @@
   <ExercisePicker
     onAdd={handleAddExercise}
     onDone={() => (showPicker = false)}
+  />
+{/if}
+
+<!-- Rest controls: idle manual trigger, running countdown, and start modal -->
+{#if session && !session.endedAt}
+  {#if restTimer.running}
+    <RestTimerDock
+      remaining={restTimer.remaining}
+      total={restTimer.total}
+      onStop={handleStopRest}
+    />
+  {:else}
+    <button
+      class="rest-fab"
+      onclick={() => (showRestModal = true)}
+      aria-label={`Start a rest (${formatRestDuration(sessionRest)})`}
+    >
+      <span class="material-symbols-outlined rest-fab-icon">timer</span>
+      <span class="rest-fab-value">{formatRestDuration(sessionRest)}</span>
+    </button>
+  {/if}
+{/if}
+
+{#if showRestModal}
+  <RestModal
+    value={sessionRest}
+    onStart={handleModalStart}
+    onCancel={() => (showRestModal = false)}
   />
 {/if}
 
@@ -327,5 +366,40 @@
   }
   .finish-btn:hover {
     opacity: 0.9;
+  }
+
+  .rest-fab {
+    position: fixed;
+    right: max(16px, calc(50% - 240px + 16px));
+    bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+    z-index: 15;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    width: 68px;
+    height: 68px;
+    border: none;
+    border-radius: var(--radius-full, 9999px);
+    background: var(--primary, #334537);
+    color: var(--on-primary, #fff);
+    box-shadow: var(--shadow-lg, 0 8px 24px rgba(0, 0, 0, 0.05));
+    cursor: pointer;
+    transition: opacity 0.15s;
+  }
+  .rest-fab:hover {
+    opacity: 0.92;
+  }
+  .rest-fab-icon {
+    font-size: 22px;
+    line-height: 1;
+  }
+  .rest-fab-value {
+    font-size: 11px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.02em;
+    font-family: var(--font-body, Inter, sans-serif);
   }
 </style>

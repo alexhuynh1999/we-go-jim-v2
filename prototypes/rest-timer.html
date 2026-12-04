@@ -1,0 +1,432 @@
+<!doctype html>
+<!--
+  PROTOTYPE — throwaway. Not production code, no tests, no persistence.
+  Question: with a MANUAL, PER-REST rest timer, what should the rest-start
+  interaction look like, and where should the duration prompt live?
+  Three variants on one page, switchable with ?variant= and the floating bar.
+  Open directly in a browser.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Prototype — rest timer</title>
+<style>
+  :root{
+    --bg:#fcf9f8; --surface:#fcf9f8; --surface-container-low:#f6f3f2;
+    --surface-container:#f0eded; --surface-container-high:#eae7e7;
+    --on-surface:#1b1c1c; --on-surface-variant:#434843;
+    --outline:#737872; --outline-variant:#c3c8c1;
+    --primary:#334537; --on-primary:#fff; --primary-container:#4a5d4e;
+    --secondary:#845333; --secondary-container:#fdbb94; --on-secondary-container:#78492a;
+    --error:#ba1a1a; --error-container:#ffdad6;
+    --radius-md:.5rem; --radius-lg:.75rem; --radius-xl:1rem; --radius-2xl:1.5rem; --radius-full:9999px;
+    --shadow-md:0 4px 16px rgba(0,0,0,.06),0 2px 8px rgba(0,0,0,.04);
+    --shadow-lg:0 12px 32px rgba(0,0,0,.14);
+    --font-body:'Inter',system-ui,sans-serif; --font-display:Georgia,'Source Serif 4',serif;
+  }
+  .dark{
+    --bg:#1a1c1a; --surface:#1a1c1a; --surface-container-low:#1e201e;
+    --surface-container:#222422; --surface-container-high:#2c2e2c;
+    --on-surface:#e1e3df; --on-surface-variant:#c1c6be;
+    --outline:#8b9089; --outline-variant:#444944;
+    --primary:#b7ccb9; --on-primary:#223525; --primary-container:#394b3d;
+    --secondary:#fab891; --secondary-container:#683c1e; --on-secondary-container:#ffdbc8;
+    --error:#ffb4ab; --error-container:#93000a;
+    --shadow-md:0 4px 16px rgba(0,0,0,.4); --shadow-lg:0 12px 32px rgba(0,0,0,.5);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--on-surface);font-family:var(--font-body);
+    padding-bottom:120px}
+  button{font-family:var(--font-body);color:inherit;background:none;border:none;cursor:pointer}
+  input{font-family:var(--font-body)}
+
+  .topbar{display:flex;justify-content:space-between;align-items:center;
+    padding:10px 16px;border-bottom:1px solid var(--outline-variant);
+    position:sticky;top:0;background:var(--surface);z-index:5}
+  .topbar .lab{font-size:12px;font-weight:600;letter-spacing:.04em;
+    text-transform:uppercase;color:var(--on-surface-variant)}
+  .ghost{font-size:12px;font-weight:600;color:var(--on-surface-variant);
+    border:1px solid var(--outline-variant);border-radius:var(--radius-full);
+    padding:6px 12px}
+
+  .screen{max-width:480px;margin:0 auto;padding:0 16px}
+  .session-header{padding:16px 0 12px;border-bottom:1px solid var(--outline-variant)}
+  .session-header .row{display:flex;justify-content:space-between;align-items:baseline}
+  .session-title{font-family:var(--font-display);font-size:24px;font-weight:500;margin:0}
+  .session-dur{font-size:14px;color:var(--on-surface-variant);font-variant-numeric:tabular-nums}
+
+  .card{background:var(--surface-container-low);border:1px solid var(--outline-variant);
+    border-radius:var(--radius-xl);padding:14px;margin-top:12px}
+  .card h3{margin:0;font-size:16px;font-weight:600}
+  .card .sub{font-size:12px;color:var(--on-surface-variant);margin-top:2px}
+  .sets{margin-top:12px;display:flex;flex-direction:column;gap:8px}
+  .setrow{display:flex;align-items:center;gap:10px;background:var(--surface);
+    border:1px solid var(--outline-variant);border-radius:var(--radius-md);padding:8px 10px}
+  .setrow .idx{font-size:12px;font-weight:600;color:var(--on-surface-variant);width:14px}
+  .setrow .val{flex:1;font-size:14px;font-variant-numeric:tabular-nums}
+  .tick{width:26px;height:26px;border-radius:var(--radius-full);
+    border:2px solid var(--outline);display:grid;place-items:center;flex:none}
+  .tick.on{background:var(--primary);border-color:var(--primary);color:var(--on-primary)}
+
+  /* ---- shared picker (text + chips) ---- */
+  .picker{display:flex;flex-direction:column;gap:10px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{border:1px solid var(--outline-variant);border-radius:var(--radius-full);
+    padding:7px 13px;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;
+    color:var(--on-surface-variant);background:var(--surface)}
+  .chip.sel{background:var(--primary);color:var(--on-primary);border-color:var(--primary)}
+  .inputrow{display:flex;align-items:center;gap:10px}
+  .inputrow input{width:96px;padding:10px 12px;font-size:16px;font-variant-numeric:tabular-nums;
+    border:1px solid var(--outline-variant);border-radius:var(--radius-md);
+    background:var(--surface);color:var(--on-surface);text-align:center}
+  .inputrow input:focus{outline:2px solid var(--primary);border-color:var(--primary)}
+  .hint{font-size:11px;color:var(--on-surface-variant)}
+  .hint.err{color:var(--error)}
+  .startbtn{flex:1;background:var(--primary);color:var(--on-primary);font-weight:700;
+    font-size:15px;padding:11px 16px;border-radius:var(--radius-lg);text-align:center}
+  .startbtn:disabled{opacity:.4}
+
+  /* ---- running timer ---- */
+  .running{display:flex;align-items:center;gap:12px;margin-top:12px;
+    background:color-mix(in srgb,var(--primary) 12%,transparent);
+    border-radius:var(--radius-md);padding:10px 12px}
+  .running .time{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;
+    color:var(--primary);min-width:64px}
+  .running .track{flex:1;height:6px;border-radius:3px;overflow:hidden;
+    background:color-mix(in srgb,var(--primary) 22%,transparent)}
+  .running .fill{height:100%;background:var(--primary);transform-origin:left;border-radius:3px}
+  .mini{border:1px solid var(--outline-variant);border-radius:var(--radius-full);
+    padding:5px 10px;font-size:12px;font-weight:600}
+
+  .addbtn{width:100%;border:2px dashed var(--outline-variant);border-radius:var(--radius-lg);
+    padding:13px;color:var(--on-surface-variant);font-weight:600;font-size:14px;margin-top:12px}
+  .finish{position:sticky;bottom:0;padding:12px 16px;background:var(--surface);
+    border-top:1px solid var(--outline-variant);margin-top:16px}
+  .finish button{width:100%;background:var(--primary);color:var(--on-primary);
+    border-radius:var(--radius-lg);padding:14px;font-size:16px;font-weight:600}
+
+  /* ---- Variant A: inline ---- */
+  .rest-inline{margin-top:10px;border-top:1px dashed var(--outline-variant);padding-top:10px}
+  .rest-trigger{display:inline-flex;align-items:center;gap:8px;color:var(--primary);
+    font-weight:700;font-size:14px}
+
+  /* ---- Variant B: bottom dock + sheet ---- */
+  .dock{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:480px;
+    background:var(--surface-container);border-top:1px solid var(--outline-variant);
+    border-radius:var(--radius-2xl) var(--radius-2xl) 0 0;box-shadow:var(--shadow-lg);
+    padding:14px 16px calc(14px + env(safe-area-inset-bottom));z-index:20}
+  .dock .grab{width:40px;height:4px;border-radius:2px;background:var(--outline-variant);margin:0 auto 12px}
+  .dock .dockrow{display:flex;align-items:center;gap:12px}
+  .dock .restbtn{flex:1;background:var(--primary);color:var(--on-primary);font-weight:700;
+    padding:13px;border-radius:var(--radius-lg);font-size:15px}
+
+  /* ---- Variant C: FAB + modal ---- */
+  .fab{position:fixed;right:calc(50% - 240px + 16px);bottom:24px;width:64px;height:64px;
+    border-radius:var(--radius-full);background:var(--primary);color:var(--on-primary);
+    box-shadow:var(--shadow-lg);display:grid;place-items:center;z-index:20}
+  .fab .lab{font-size:10px;font-weight:700;letter-spacing:.06em}
+  .scrim{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:30;
+    display:flex;align-items:center;justify-content:center;padding:24px}
+  .modal{background:var(--surface-container-low);border-radius:var(--radius-2xl);
+    padding:20px;width:100%;max-width:360px;box-shadow:var(--shadow-lg)}
+  .modal h2{margin:0 0 4px;font-family:var(--font-display);font-size:22px;font-weight:500}
+  .modal p.hint{margin:0 0 14px}
+  .sheet-scrim{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:30;
+    display:flex;align-items:flex-end;justify-content:center}
+  .sheet{background:var(--surface-container-low);border-radius:var(--radius-2xl) var(--radius-2xl) 0 0;
+    padding:16px 16px calc(20px + env(safe-area-inset-bottom));width:100%;max-width:480px;
+    box-shadow:var(--shadow-lg)}
+  .sheet h2{margin:6px 0 12px;font-family:var(--font-display);font-size:22px;font-weight:500}
+
+  /* ---- switcher ---- */
+  .switcher{position:fixed;left:50%;transform:translateX(-50%);bottom:16px;z-index:100;
+    display:flex;align-items:center;gap:2px;background:#111;color:#fff;
+    border-radius:var(--radius-full);box-shadow:var(--shadow-lg);padding:6px 8px;font-size:13px}
+  .switcher button{color:#fff;padding:4px 10px;font-size:16px;line-height:1}
+  .switcher .name{padding:0 8px;font-weight:600;white-space:nowrap}
+  [hidden]{display:none !important}
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <span class="lab">Prototype · rest timer</span>
+    <span>
+      <button class="ghost" id="themeBtn">Dark</button>
+    </span>
+  </div>
+
+  <div class="screen">
+    <div class="session-header">
+      <div class="row">
+        <h2 class="session-title" id="sessTitle">Push Day</h2>
+        <span class="session-dur" id="sessDur">12:04</span>
+      </div>
+    </div>
+    <div id="cards"></div>
+    <button class="addbtn">+ Exercise</button>
+  </div>
+
+  <div class="finish"><button>Finish Workout</button></div>
+
+  <!-- per-variant layers mount here -->
+  <div id="layer"></div>
+
+  <div class="switcher">
+    <button id="prev" title="Previous variant">‹</button>
+    <span class="name" id="swName">A · Inline</span>
+    <button id="next" title="Next variant">›</button>
+  </div>
+
+<script>
+/* ─────────────── prototype state (in memory only) ─────────────── */
+const PRESETS = [60, 90, 120, 180];
+const DEFAULT_REST = 150; // stands in for settings.restTimerSeconds
+
+const exercises = [
+  { name: "Bench Press", sub: "Barbell · Chest", sets: [{w:80,r:8},{w:80,r:8},{w:82.5,r:6}] },
+  { name: "Overhead Press", sub: "Barbell · Shoulders", sets: [{w:45,r:10},{w:47.5,r:8}] },
+];
+
+let variant = new URLSearchParams(location.search).get("variant") || "A";
+const VNAMES = { A: "Inline", B: "Bottom dock", C: "Modal" };
+
+// one running timer shared by all variants (only one rest at a time)
+let rest = null; // { total, remaining, running, exIdx, startedAt }
+let raf = null;
+
+function fmt(sec){ sec = Math.max(0, Math.round(sec));
+  const m = Math.floor(sec/60), s = sec%60;
+  return m + ":" + String(s).padStart(2,"0");
+}
+function parseDuration(raw){
+  const t = (raw||"").trim();
+  if(!t) return null;
+  if(/^\d+$/.test(t)) return parseInt(t,10);
+  const parts = t.split(":");
+  if(parts.length<2 || parts.length>3) return null;
+  if(parts.some(p => p!=="" && !/^\d+$/.test(p))) return null;
+  const nums = parts.map(p => p===""?0:parseInt(p,10));
+  if(parts.length===2){ const [m,s]=nums; if(s>59) return null; return m*60+s; }
+  const [h,m,s]=nums; if(m>59||s>59) return null; return h*3600+m*60+s;
+}
+
+/* ─────────────── rendering ─────────────── */
+const cardsEl = document.getElementById("cards");
+const layerEl = document.getElementById("layer");
+
+function setRows(ex, exIdx){
+  return ex.sets.map((s,i)=>`
+    <div class="setrow">
+      <span class="idx">${i+1}</span>
+      <span class="val">${s.w} kg × ${s.r}</span>
+      <button class="tick" data-ex="${exIdx}" data-set="${i}" title="Complete set">✓</button>
+    </div>`).join("");
+}
+
+// A rest "panel" = chips + text input + start. Reused in every variant.
+function pickerHTML(id, sel){
+  return `<div class="picker">
+    <div class="chips">
+      ${PRESETS.map(p=>`<button class="chip${sel===p?" sel":""}" data-input="${id}" data-sec="${p}">${fmt(p)}</button>`).join("")}
+    </div>
+    <div class="inputrow">
+      <input id="${id}" inputmode="numeric" autocomplete="off"
+        placeholder="${fmt(DEFAULT_REST)}" value="${sel?fmt(sel):""}"
+        aria-label="Rest duration" />
+      <button class="startbtn" data-start="${id}">Start rest</button>
+    </div>
+    <div class="hint" id="${id}-hint">Type seconds (150) or mm:ss (2:30). Empty = ${fmt(DEFAULT_REST)}.</div>
+  </div>`;
+}
+
+function runningHTML(){
+  const p = rest.total>0 ? rest.remaining/rest.total : 0;
+  return `<div class="running">
+    <span class="time">${fmt(rest.remaining)}</span>
+    <span class="track"><span class="fill" style="transform:scaleX(${p})"></span></span>
+    <button class="mini" id="plus15">+15s</button>
+    <button class="mini" id="stop">Stop</button>
+  </div>`;
+}
+
+function render(){
+  document.getElementById("swName").textContent = variant + " · " + VNAMES[variant];
+  layerEl.innerHTML = "";
+  document.body.dataset.variant = variant;
+
+  if(variant === "A") renderA();
+  else if(variant === "B") renderB();
+  else renderC();
+
+  wire();
+}
+
+/* — Variant A: inline per-card rest control — */
+let openPickerEx = null; // which card's picker is expanded
+function renderA(){
+  cardsEl.innerHTML = exercises.map((ex,exIdx)=>{
+    const isRunning = rest && rest.exIdx===exIdx;
+    const open = openPickerEx===exIdx;
+    return `<div class="card">
+      <h3>${ex.name}</h3><div class="sub">${ex.sub}</div>
+      <div class="sets">${setRows(ex,exIdx)}</div>
+      ${isRunning ? runningHTML() : `
+        <div class="rest-inline">
+          ${open ? pickerHTML("in"+exIdx, rest?rest.total:null)
+                 : `<button class="rest-trigger" data-open="${exIdx}">◷ Start rest</button>`}
+        </div>`}
+    </div>`;
+  }).join("");
+}
+
+/* — Variant B: persistent bottom dock (collapsed → expanded → running) — */
+let dockOpen = false;
+function renderB(){
+  cardsEl.innerHTML = exercises.map((ex,exIdx)=>{
+    const isRunning = rest && rest.exIdx===exIdx;
+    return `<div class="card">
+      <h3>${ex.name}</h3><div class="sub">${ex.sub}</div>
+      <div class="sets">${setRows(ex,exIdx)}</div>
+      ${isRunning ? runningHTML() : ""}
+    </div>`;
+  }).join("");
+
+  const body = rest
+    ? runningHTML()
+    : dockOpen
+      ? `<div class="grab"></div>${pickerHTML("dock", null)}
+         <div style="text-align:center;margin-top:8px"><button class="mini" id="dockClose">Cancel</button></div>`
+      : `<div class="grab"></div>
+         <div class="dockrow">
+           <span style="font-size:13px;color:var(--on-surface-variant)">Rest default ${fmt(DEFAULT_REST)}</span>
+           <button class="restbtn" id="dockOpen">◷ Start rest</button>
+         </div>`;
+  layerEl.innerHTML = `<div class="dock">${body}</div>`;
+}
+
+/* — Variant C: FAB → modal picker; running bar under header — */
+let modalOpen = false;
+function renderC(){
+  cardsEl.innerHTML = exercises.map((ex,exIdx)=>{
+    const isRunning = rest && rest.exIdx===exIdx;
+    return `<div class="card">
+      <h3>${ex.name}</h3><div class="sub">${ex.sub}</div>
+      <div class="sets">${setRows(ex,exIdx)}</div>
+      ${isRunning ? runningHTML() : ""}
+    </div>`;
+  }).join("");
+
+  let extra = `<button class="fab" id="fabOpen"><span><div class="lab">◷ REST</div></span></button>`;
+  if(modalOpen){
+    extra += `<div class="scrim" id="scrim"><div class="modal">
+      <h2>Rest for how long?</h2>
+      <p class="hint">Applies to this rest. Your answer becomes the default.</p>
+      ${pickerHTML("modal", null)}
+      <div style="text-align:center;margin-top:10px"><button class="mini" id="modalClose">Cancel</button></div>
+    </div></div>`;
+  }
+  layerEl.innerHTML = extra;
+}
+
+/* ─────────────── interaction ─────────────── */
+function activeExercise(){
+  // manual model: rest is attached to the card whose trigger was used.
+  // For B/C we pick the first card; the real app would know the current exercise.
+  return 0;
+}
+
+function startRest(seconds, exIdx){
+  rest = { total: seconds, remaining: seconds, running: true, exIdx, startedAt: Date.now() };
+  dockOpen = false; modalOpen = false; openPickerEx = null;
+  tickLoop(); render();
+}
+
+function tickLoop(){
+  if(raf) cancelAnimationFrame(raf);
+  const step = ()=>{
+    if(!rest || !rest.running) return;
+    const elapsed = (Date.now()-rest.startedAt)/1000;
+    const remaining = Math.max(0, rest.total-elapsed);
+    rest.remaining = remaining;
+    const el = document.querySelector(".running .time");
+    const fill = document.querySelector(".running .fill");
+    if(el) el.textContent = fmt(remaining);
+    if(fill && rest.total>0) fill.style.transform = "scaleX("+(remaining/rest.total)+")";
+    if(remaining<=0){ rest = null; render(); return; }
+    raf = requestAnimationFrame(step);
+  };
+  raf = requestAnimationFrame(step);
+}
+
+function wire(){
+  // chips set the matching input
+  document.querySelectorAll(".chip").forEach(c=>{
+    c.onclick = ()=>{
+      const inp = document.getElementById(c.dataset.input);
+      inp.value = fmt(+c.dataset.sec);
+      document.querySelectorAll('.chip[data-input="'+c.dataset.input+'"]').forEach(x=>x.classList.remove("sel"));
+      c.classList.add("sel");
+      validate(c.dataset.input);
+    };
+  });
+  document.querySelectorAll("input[inputmode='numeric']").forEach(inp=>{
+    inp.oninput = ()=>{
+      const v = parseDuration(inp.value);
+      // when the typed value matches a preset, highlight it
+      document.querySelectorAll('.chip[data-input="'+inp.id+'"]').forEach(x=>
+        x.classList.toggle("sel", v!==null && +x.dataset.sec===v));
+      validate(inp.id);
+    };
+  });
+  document.querySelectorAll("[data-start]").forEach(b=>{
+    b.onclick = ()=>{
+      const inp = document.getElementById(b.dataset.start);
+      const v = parseDuration(inp.value);
+      startRest(v===null ? DEFAULT_REST : v, activeExercise());
+    };
+  });
+  document.querySelectorAll("[data-open]").forEach(b=>{ b.onclick=()=>{openPickerEx=+b.dataset.open;render();}; });
+  const dOpen=document.getElementById("dockOpen"); if(dOpen) dOpen.onclick=()=>{dockOpen=true;render();};
+  const dClose=document.getElementById("dockClose"); if(dClose) dClose.onclick=()=>{dockOpen=false;render();};
+  const fOpen=document.getElementById("fabOpen"); if(fOpen) fOpen.onclick=()=>{modalOpen=true;render();};
+  const mClose=document.getElementById("modalClose"); if(mClose) mClose.onclick=()=>{modalOpen=false;render();};
+  const scrim=document.getElementById("scrim"); if(scrim) scrim.onclick=(e)=>{if(e.target===scrim){modalOpen=false;render();}};
+  const stop=document.getElementById("stop"); if(stop) stop.onclick=()=>{rest=null;render();};
+  const plus=document.getElementById("plus15"); if(plus) plus.onclick=()=>{
+    rest.total+=15; // remaining = total - elapsed, so bumping total extends by 15s
+    render();
+  };
+  // set ticks are cosmetic here
+  document.querySelectorAll(".card .tick").forEach(t=>{ t.onclick=()=>t.classList.toggle("on"); });
+}
+
+function validate(id){
+  const inp=document.getElementById(id); const hint=document.getElementById(id+"-hint");
+  const v=parseDuration(inp.value);
+  const bad = inp.value.trim()!=="" && v===null;
+  hint.classList.toggle("err", bad);
+  hint.textContent = bad ? "Couldn't read that — try 150 or 2:30."
+    : `Type seconds (150) or mm:ss (2:30). Empty = ${fmt(DEFAULT_REST)}.`;
+}
+
+/* ─────────────── switcher ─────────────── */
+function go(v){ variant=v; const u=new URL(location.href); u.searchParams.set("variant",v);
+  history.replaceState(null,"",u); render(); }
+document.getElementById("prev").onclick=()=>go(variant==="A"?"C":variant==="B"?"A":"B");
+document.getElementById("next").onclick=()=>go(variant==="A"?"B":variant==="B"?"C":"A");
+addEventListener("keydown",e=>{
+  const t=e.target.tagName; if(t==="INPUT"||t==="TEXTAREA") return;
+  if(e.key==="ArrowLeft") document.getElementById("prev").click();
+  if(e.key==="ArrowRight") document.getElementById("next").click();
+});
+document.getElementById("themeBtn").onclick=(e)=>{
+  document.body.classList.toggle("dark");
+  e.target.textContent = document.body.classList.contains("dark") ? "Light" : "Dark";
+};
+
+render();
+</script>
+</body>
+</html>

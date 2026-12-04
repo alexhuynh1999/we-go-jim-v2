@@ -6,6 +6,8 @@ import {
   stopTimer,
   resetTimer,
   restTimerAriaValue,
+  formatRestDuration,
+  parseRestInput,
 } from "./rest-timer";
 
 describe("rest-timer", () => {
@@ -84,6 +86,52 @@ describe("rest-timer", () => {
     const timer = { remaining: 45, total: 150, running: false };
     const next = startTimer(timer);
     expect(next.remaining).toBe(45);
+  });
+
+  describe("formatRestDuration", () => {
+    it("renders whole minutes and seconds as m:ss", () => {
+      expect(formatRestDuration(150)).toBe("2:30");
+      expect(formatRestDuration(90)).toBe("1:30");
+      expect(formatRestDuration(60)).toBe("1:00");
+    });
+
+    it("pads seconds to two digits", () => {
+      expect(formatRestDuration(65)).toBe("1:05");
+    });
+
+    it("rounds fractional seconds and clamps negatives to zero", () => {
+      expect(formatRestDuration(38.6)).toBe("0:39");
+      expect(formatRestDuration(-5)).toBe("0:00");
+    });
+  });
+
+  describe("parseRestInput", () => {
+    it("reads bare seconds", () => {
+      expect(parseRestInput("150")).toBe(150);
+      expect(parseRestInput("  90 ")).toBe(90);
+    });
+
+    it("reads m:ss", () => {
+      expect(parseRestInput("2:30")).toBe(150);
+      expect(parseRestInput("1:05")).toBe(65);
+    });
+
+    it("reads h:mm:ss", () => {
+      expect(parseRestInput("1:05:00")).toBe(3900);
+    });
+
+    it("treats an omitted side of the colon as zero", () => {
+      expect(parseRestInput("2:")).toBe(120);
+      expect(parseRestInput(":30")).toBe(30);
+    });
+
+    it("returns null for empty or unreadable input", () => {
+      expect(parseRestInput("")).toBeNull();
+      expect(parseRestInput("  ")).toBeNull();
+      expect(parseRestInput("abc")).toBeNull();
+      expect(parseRestInput("2:3:4:5")).toBeNull();
+      expect(parseRestInput("1:99")).toBeNull();
+    });
   });
 
   it("chain of operations works correctly", () => {

@@ -1,7 +1,6 @@
 <script lang="ts">
   import type { SessionExercise, ExerciseSet } from "./types";
   import SetRow from "./SetRow.svelte";
-  import RestTimerBar from "./RestTimerBar.svelte";
   import { maybeAutofillSet } from "./autofill-set.js";
 
   let {
@@ -16,9 +15,6 @@
     lastSessionSet = null as ExerciseSet | null,
     totalExercises = 0,
     index = 0,
-    showTimer = false as boolean,
-    timerRemaining = 0 as number,
-    timerTotal = 150 as number,
     onUpdateSets = (_sets: ExerciseSet[]) => {},
     onAddSet = (_e: MouseEvent) => {},
     onDeleteExercise = (_e: MouseEvent) => {},
@@ -78,10 +74,6 @@
       />
     {/each}
   </div>
-
-  {#if showTimer}
-    <RestTimerBar remaining={timerRemaining} total={timerTotal} />
-  {/if}
 
   <button class="add-set-btn" onclick={(e: MouseEvent) => onAddSet(e)}>
     <span class="material-symbols-outlined">add</span>

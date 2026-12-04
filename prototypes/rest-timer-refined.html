@@ -1,0 +1,381 @@
+<!doctype html>
+<!--
+  PROTOTYPE — throwaway. Not production code, no tests, no persistence.
+  Refined single-screen rest-timer prototype (see grilling session).
+  Model:
+   - session rest value seeded silently from Settings at workout start (no pop-up)
+   - ticking a set auto-starts a rest at the session value (replaces a running one)
+   - idle FAB -> modal ("Rest timer" with a draggable ruler band) -> one action
+     "Start rest" which sets the session value AND starts the rest
+   - while resting: dock slides in with countdown + Stop only; FAB hidden
+  Open directly in a browser. State is in memory.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Prototype — rest timer (refined)</title>
+<style>
+  :root{
+    --bg:#fcf9f8; --surface:#fcf9f8; --surface-container-low:#f6f3f2;
+    --surface-container:#f0eded; --surface-container-high:#eae7e7;
+    --on-surface:#1b1c1c; --on-surface-variant:#434843;
+    --outline:#737872; --outline-variant:#c3c8c1;
+    --primary:#334537; --on-primary:#fff;
+    --error:#ba1a1a;
+    --radius-md:.5rem; --radius-lg:.75rem; --radius-xl:1rem; --radius-2xl:1.5rem; --radius-full:9999px;
+    --shadow-md:0 4px 16px rgba(0,0,0,.06),0 2px 8px rgba(0,0,0,.04);
+    --shadow-lg:0 12px 32px rgba(0,0,0,.14);
+    --font-body:'Inter',system-ui,sans-serif; --font-display:Georgia,'Source Serif 4',serif;
+  }
+  .dark{
+    --bg:#1a1c1a; --surface:#1a1c1a; --surface-container-low:#1e201e;
+    --surface-container:#222422; --surface-container-high:#2c2e2c;
+    --on-surface:#e1e3df; --on-surface-variant:#c1c6be;
+    --outline:#8b9089; --outline-variant:#444944;
+    --primary:#b7ccb9; --on-primary:#223525;
+    --error:#ffb4ab;
+    --shadow-md:0 4px 16px rgba(0,0,0,.4); --shadow-lg:0 12px 32px rgba(0,0,0,.5);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--on-surface);font-family:var(--font-body);padding-bottom:120px}
+  button{font-family:var(--font-body);color:inherit;background:none;border:none;cursor:pointer}
+  input{font-family:var(--font-body)}
+
+  .topbar{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;
+    border-bottom:1px solid var(--outline-variant);position:sticky;top:0;background:var(--surface);z-index:5}
+  .topbar .lab{font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--on-surface-variant)}
+  .ghost{font-size:12px;font-weight:600;color:var(--on-surface-variant);border:1px solid var(--outline-variant);
+    border-radius:var(--radius-full);padding:6px 12px}
+
+  .screen{max-width:480px;margin:0 auto;padding:0 16px}
+  .session-header{padding:16px 0 12px;border-bottom:1px solid var(--outline-variant)}
+  .session-header .row{display:flex;justify-content:space-between;align-items:baseline}
+  .session-title{font-family:var(--font-display);font-size:24px;font-weight:500;margin:0}
+  .session-dur{font-size:14px;color:var(--on-surface-variant);font-variant-numeric:tabular-nums}
+
+  .card{background:var(--surface-container-low);border:1px solid var(--outline-variant);
+    border-radius:var(--radius-xl);padding:14px;margin-top:12px}
+  .card h3{margin:0;font-size:16px;font-weight:600}
+  .card .sub{font-size:12px;color:var(--on-surface-variant);margin-top:2px}
+  .sets{margin-top:12px;display:flex;flex-direction:column;gap:8px}
+  .setrow{display:flex;align-items:center;gap:10px;background:var(--surface);
+    border:1px solid var(--outline-variant);border-radius:var(--radius-md);padding:8px 10px}
+  .setrow .idx{font-size:12px;font-weight:600;color:var(--on-surface-variant);width:14px}
+  .setrow .val{flex:1;font-size:14px;font-variant-numeric:tabular-nums}
+  .tick{width:26px;height:26px;border-radius:var(--radius-full);border:2px solid var(--outline);
+    display:grid;place-items:center;flex:none;color:transparent;background:none;padding:0}
+  .tick.on{background:var(--primary);border-color:var(--primary);color:var(--on-primary)}
+
+  /* FAB */
+  .fab{position:fixed;right:max(16px,calc(50% - 240px + 16px));bottom:24px;width:68px;height:68px;
+    border-radius:var(--radius-full);background:var(--primary);color:var(--on-primary);
+    box-shadow:var(--shadow-lg);display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:2px;z-index:20}
+  .fab .ic{font-size:22px;line-height:1}
+  .fab .val{font-size:11px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.02em}
+
+  /* modal */
+  .scrim{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:30;display:flex;
+    align-items:center;justify-content:center;padding:24px}
+  .modal{background:var(--surface-container-low);border-radius:var(--radius-2xl);padding:20px 20px 16px;
+    width:100%;max-width:360px;box-shadow:var(--shadow-lg);animation:pop .16s ease-out}
+  @keyframes pop{from{transform:scale(.96);opacity:.6}to{transform:scale(1);opacity:1}}
+  .modal h2{margin:0;text-align:center;font-family:var(--font-display);font-size:20px;font-weight:500}
+  .rest-value{margin:6px 0 2px;text-align:center;font-size:44px;font-weight:700;line-height:1.1;
+    color:var(--primary);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+
+  /* draggable ruler band */
+  .band-wrap{position:relative;margin:4px 0 12px;height:72px}
+  .band-marker{position:absolute;left:50%;top:26px;width:2px;height:30px;transform:translateX(-1px);
+    border-radius:1px;background:var(--primary);z-index:2;pointer-events:none}
+  .band-viewport{position:relative;height:100%;overflow:hidden;touch-action:none;cursor:grab;
+    user-select:none;-webkit-user-select:none}
+  .band-viewport:active{cursor:grabbing}
+  .band-viewport:focus-visible{outline:2px solid var(--primary);outline-offset:-2px;border-radius:var(--radius-md)}
+  .band-track{position:absolute;left:50%;top:0;display:flex;align-items:flex-end;height:100%;
+    transition:transform .2s cubic-bezier(.2,.8,.2,1);will-change:transform}
+  .band-track.dragging{transition:none}
+  .ruler-tick{position:relative;flex:0 0 16px;width:16px;min-width:0;height:100%}
+  .ruler-tick .tick-line{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);width:2px;height:16px;
+    border-radius:1px;background:var(--outline-variant);transition:background .12s,height .12s,bottom .12s}
+  .ruler-tick.major .tick-line{bottom:16px;height:30px;background:var(--outline)}
+  .ruler-tick.selected .tick-line{background:var(--primary)}
+  .ruler-tick .tick-label{position:absolute;bottom:0;left:50%;transform:translateX(-50%);font-size:10px;font-weight:600;
+    color:var(--on-surface-variant);white-space:nowrap;font-variant-numeric:tabular-nums}
+
+  .rest-input{width:100%;padding:11px 12px;border:1px solid var(--outline-variant);
+    border-radius:var(--radius-md);background:var(--surface);color:var(--on-surface);font-size:16px;
+    font-variant-numeric:tabular-nums;text-align:center}
+  .rest-input:focus{outline:2px solid var(--primary);border-color:var(--primary)}
+  .rest-input.invalid{border-color:var(--error)}
+  .modal-hint{margin:6px 0 0;font-size:11px;color:var(--error);text-align:center}
+  .primarybtn{width:100%;margin-top:14px;background:var(--primary);color:var(--on-primary);font-weight:700;
+    font-size:15px;padding:12px 16px;border-radius:var(--radius-lg);text-align:center}
+  .linkbtn{width:100%;text-align:center;color:var(--on-surface-variant);font-size:13px;font-weight:600;padding:8px;margin-top:4px}
+
+  /* dock */
+  .dock{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:480px;
+    background:var(--surface-container);border-top:1px solid var(--outline-variant);
+    border-radius:var(--radius-2xl) var(--radius-2xl) 0 0;box-shadow:var(--shadow-lg);
+    padding:14px 16px calc(16px + env(safe-area-inset-bottom));z-index:20;
+    animation:up .22s cubic-bezier(.2,.8,.2,1)}
+  @keyframes up{from{transform:translate(-50%,110%)}to{transform:translate(-50%,0)}}
+  .dock .cap{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
+  .dock .big{font-size:36px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--primary);line-height:1}
+  .dock .of{font-size:13px;color:var(--on-surface-variant);font-variant-numeric:tabular-nums}
+  .dock .track{height:6px;border-radius:3px;overflow:hidden;background:color-mix(in srgb,var(--primary) 22%,transparent)}
+  .dock .fill{height:100%;background:var(--primary);transform-origin:left;border-radius:3px}
+  .dock .stopbtn{width:100%;margin-top:12px;border:1px solid var(--outline-variant);
+    border-radius:var(--radius-lg);padding:12px;font-size:15px;font-weight:600;color:var(--on-surface-variant)}
+
+  [hidden]{display:none !important}
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <span class="lab">Prototype · rest timer</span>
+    <span>
+      <button class="ghost" id="reset">Reset tick</button>
+      <button class="ghost" id="themeBtn">Dark</button>
+    </span>
+  </div>
+
+  <div class="screen">
+    <div class="session-header">
+      <div class="row">
+        <h2 class="session-title">Push Day</h2>
+        <span class="session-dur">12:04</span>
+      </div>
+    </div>
+    <div id="cards"></div>
+  </div>
+
+  <button class="fab" id="fab"><span class="ic">◷</span><span class="val" id="fabVal">2:30</span></button>
+
+  <div id="overlay"></div>
+
+<script>
+/* ── model (session-only, in memory) ── */
+const MIN = 15, MAX = 600, STEP = 15, SPACING = 16, HALF = SPACING/2;
+const TICKS = Array.from({ length: (MAX - MIN) / STEP + 1 }, (_, i) => MIN + i * STEP);
+const LAST = TICKS.length - 1;
+const clampValue = v => Math.min(MAX, Math.max(MIN, Math.round(v)));
+const clampIndex = i => Math.min(LAST, Math.max(0, i));
+const indexToPosition = i => i*SPACING + HALF;
+const positionToIndex = p => clampIndex(Math.round((p - HALF) / SPACING));
+const valueToPosition = v => ((clampValue(v) - MIN) / STEP) * SPACING + HALF;
+const clampPosition = p => Math.min(indexToPosition(LAST), Math.max(indexToPosition(0), p));
+
+let settingsDefault = 150;         // stands in for settings.restTimerSeconds
+let sessionRest = settingsDefault; // session-only, seeded at workout start
+let rest = null;                   // { total, remaining, startedAt }
+let raf = null;
+let modalOpen = false;
+
+// ruler drag state — `bandSeconds` may be off-grid; the ruler snaps to 15s.
+let bandSeconds = clampValue(sessionRest);
+let position = valueToPosition(bandSeconds);
+let dragging = false, moved = false, startX = 0, startPosition = 0;
+
+const exercises = [
+  { name: "Bench Press", sub: "Barbell · Chest", sets: [{w:80,r:8},{w:80,r:8},{w:82.5,r:6}] },
+  { name: "Overhead Press", sub: "Barbell · Shoulders", sets: [{w:45,r:10},{w:47.5,r:8}] },
+];
+
+const fmt = s => { s = Math.max(0, Math.round(s)); return Math.floor(s/60) + ":" + String(s%60).padStart(2,"0"); };
+function parseDuration(raw){
+  const t = (raw||"").trim(); if(!t) return null;
+  if(/^\d+$/.test(t)) return parseInt(t,10);
+  const parts = t.split(":");
+  if(parts.length<2||parts.length>3) return null;
+  if(parts.some(p=>p!==""&&!/^\d+$/.test(p))) return null;
+  const n = parts.map(p=>p===""?0:parseInt(p,10));
+  if(parts.length===2){ if(n[1]>59) return null; return n[0]*60+n[1]; }
+  if(n[1]>59||n[2]>59) return null; return n[0]*3600+n[1]*60+n[2];
+}
+
+const cardsEl = document.getElementById("cards");
+const overlayEl = document.getElementById("overlay");
+
+function renderCards(){
+  cardsEl.innerHTML = exercises.map((ex,exIdx)=>`
+    <div class="card">
+      <h3>${ex.name}</h3><div class="sub">${ex.sub}</div>
+      <div class="sets">
+        ${ex.sets.map((s,i)=>`
+          <div class="setrow">
+            <span class="idx">${i+1}</span>
+            <span class="val">${s.w} kg × ${s.r}</span>
+            <button class="tick" data-ex="${exIdx}" data-set="${i}" title="Complete set">✓</button>
+          </div>`).join("")}
+      </div>
+    </div>`).join("");
+  document.querySelectorAll(".tick").forEach(t=>{
+    t.onclick = ()=>{ t.classList.toggle("on"); if(t.classList.contains("on")) completeSet(); };
+  });
+}
+
+function renderOverlay(){
+  if(rest){
+    const p = rest.total>0 ? rest.remaining/rest.total : 0;
+    overlayEl.innerHTML = `<div class="dock">
+      <div class="cap"><span class="big" id="dockTime">${fmt(rest.remaining)}</span><span class="of">of ${fmt(rest.total)}</span></div>
+      <div class="track"><div class="fill" style="transform:scaleX(${p})"></div></div>
+      <button class="stopbtn" id="stop">Stop</button>
+    </div>`;
+    document.getElementById("stop").onclick = stopRest;
+    return;
+  }
+  if(!modalOpen){ overlayEl.innerHTML = ""; return; }
+  overlayEl.innerHTML = `<div class="scrim" id="scrim"><div class="modal">
+    <h2>Rest timer</h2>
+    <div class="rest-value" id="bandValue">${fmt(sessionRest)}</div>
+    <div class="band-wrap">
+      <div class="band-marker"></div>
+      <div class="band-viewport" id="band" role="slider" aria-label="Rest duration" tabindex="0"
+           aria-valuemin="${MIN}" aria-valuemax="${MAX}" aria-valuenow="${sessionRest}">
+        <div class="band-track" id="track">
+          ${TICKS.map((t,i)=>`
+            <div class="ruler-tick${t%60===0?" major":""}" data-i="${i}">
+              <span class="tick-line"></span>${t%60===0?`<span class="tick-label">${fmt(t)}</span>`:""}
+            </div>`).join("")}
+        </div>
+      </div>
+    </div>
+    <input class="rest-input" id="restIn" inputmode="numeric" autocomplete="off"
+      value="${fmt(sessionRest)}" placeholder="${fmt(sessionRest)}" aria-label="Rest duration, seconds or mm:ss" />
+    <p class="modal-hint" id="restHint" hidden>Couldn't read that — try 150 or 2:30.</p>
+    <button class="primarybtn" id="doStart">Start rest</button>
+    <button class="linkbtn" id="cancelRest">Cancel</button>
+  </div></div>`;
+  wireBand();
+  document.getElementById("doStart").onclick = ()=>{
+    const parsed = parseDuration(document.getElementById("restIn").value);
+    sessionRest = parsed===null ? clampValue(bandSeconds) : clampValue(parsed);
+    modalOpen = false;
+    startRest(sessionRest);
+  };
+  document.getElementById("cancelRest").onclick = ()=>{ modalOpen = false; render(); };
+  document.getElementById("scrim").onclick = e=>{ if(e.target.id==="scrim"){ modalOpen = false; render(); } };
+}
+
+/* ── ruler band behaviour ── */
+let track, bandViewport, bandValueEl, bandInputEl;
+function paint(){
+  track.style.transform = `translateX(${-position}px)`;
+  bandValueEl.textContent = fmt(bandSeconds);
+  bandInputEl.value = fmt(bandSeconds);
+  document.getElementById("restHint").hidden = true;
+  const i = positionToIndex(position);
+  document.querySelectorAll(".ruler-tick").forEach((el,idx)=>el.classList.toggle("selected", idx===i));
+}
+function selectIndex(i, animate=true){
+  const idx = clampIndex(i);
+  position = indexToPosition(idx);
+  bandSeconds = MIN + idx*STEP;
+  if(!animate){ track.classList.add("dragging"); paint(); track.classList.remove("dragging"); }
+  else paint();
+}
+function setBandValue(v){
+  bandSeconds = clampValue(v);
+  position = clampPosition(valueToPosition(bandSeconds));
+  paint();
+}
+function wireBand(){
+  track = document.getElementById("track");
+  bandViewport = document.getElementById("band");
+  bandValueEl = document.getElementById("bandValue");
+  bandInputEl = document.getElementById("restIn");
+
+  bandViewport.addEventListener("pointerdown", e=>{
+    dragging = true; moved = false; startX = e.clientX; startPosition = position;
+    try { bandViewport.setPointerCapture(e.pointerId); } catch {}
+    track.classList.add("dragging");
+  });
+  bandViewport.addEventListener("pointermove", e=>{
+    if(!dragging) return;
+    const dx = e.clientX - startX;
+    if(Math.abs(dx) > 3) moved = true;
+    position = clampPosition(startPosition - dx);
+    bandSeconds = MIN + positionToIndex(position)*STEP;
+    paint();
+  });
+  const end = e=>{
+    if(!dragging) return;
+    dragging = false;
+    track.classList.remove("dragging");
+    if(!moved){
+      const rect = bandViewport.getBoundingClientRect();
+      const tapped = position + (e.clientX - rect.left - rect.width/2);
+      selectIndex(positionToIndex(tapped));
+    } else {
+      selectIndex(positionToIndex(position));
+    }
+  };
+  bandViewport.addEventListener("pointerup", end);
+  bandViewport.addEventListener("pointercancel", end);
+
+  bandViewport.addEventListener("keydown", e=>{
+    let d = 0;
+    if(e.key==="ArrowLeft"||e.key==="ArrowDown") d = -1;
+    else if(e.key==="ArrowRight"||e.key==="ArrowUp") d = 1;
+    else if(e.key==="PageDown") d = -4;
+    else if(e.key==="PageUp") d = 4;
+    else return;
+    e.preventDefault();
+    selectIndex(positionToIndex(position) + d);
+  });
+
+  bandInputEl.onblur = commitInput;
+  bandInputEl.onkeydown = e=>{ if(e.key==="Enter") commitInput(); };
+
+  paint();
+}
+function commitInput(){
+  const parsed = parseDuration(bandInputEl.value);
+  if(parsed===null){ document.getElementById("restHint").hidden = false; return; }
+  setBandValue(parsed);
+}
+
+/* ── rest behaviour ── */
+function completeSet(){ startRest(sessionRest); }
+function startRest(seconds){
+  rest = { total: seconds, remaining: seconds, startedAt: Date.now() };
+  render(); tick();
+}
+function stopRest(){ rest=null; if(raf){cancelAnimationFrame(raf);raf=null;} render(); }
+function tick(){
+  if(raf) cancelAnimationFrame(raf);
+  const step = ()=>{
+    if(!rest) return;
+    const remaining = Math.max(0, rest.total - (Date.now()-rest.startedAt)/1000);
+    rest.remaining = remaining;
+    const t=document.getElementById("dockTime"), f=document.querySelector(".dock .fill");
+    if(t) t.textContent = fmt(remaining);
+    if(f) f.style.transform = "scaleX("+(remaining/rest.total)+")";
+    if(remaining<=0){ rest=null; render(); return; }
+    raf = requestAnimationFrame(step);
+  };
+  raf = requestAnimationFrame(step);
+}
+
+function render(){
+  renderCards();
+  renderOverlay();
+  document.getElementById("fab").hidden = !!rest;
+  document.getElementById("fabVal").textContent = fmt(sessionRest);
+}
+
+document.getElementById("fab").onclick = ()=>{ modalOpen = true; bandSeconds = clampValue(sessionRest); position = valueToPosition(bandSeconds); render(); };
+document.getElementById("reset").onclick = ()=>{ sessionRest = settingsDefault; stopRest(); };
+document.getElementById("themeBtn").onclick = e=>{
+  document.body.classList.toggle("dark");
+  e.target.textContent = document.body.classList.contains("dark") ? "Light" : "Dark";
+};
+
+render();
+</script>
+</body>
+</html>

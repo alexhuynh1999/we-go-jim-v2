@@ -90,12 +90,21 @@ Home "Start from Template" CTA.
 
 ## C. Settings
 
-### C1. Change the rest timer
-1. Settings → **Rest Timer** field → type seconds → blur/Enter.
-2. Run any workout and complete a set.
-3. The rest bar counts down from the configured value.
+### C1. Rest between sets
+1. Settings → **Rest Timer** field → type seconds → blur/Enter. This is the
+   standing default.
+2. Start a workout. The session's rest value is seeded from Settings — there is
+   no prompt when the workout opens.
+3. Complete (tick) a set. A rest auto-starts at the session value.
+4. To rest manually, tap the floating **timer** button, pick a preset
+   (`1:00`–`3:00`) or type seconds / `mm:ss` (`150`, `2:30`), then **Start rest**.
 
-Done: setting persists across reloads and is used by the timer.
+Done: the value entered in the modal becomes the session's rest value and the
+next completed set auto-rests at it, so the modal and the auto-rest always
+agree. Mid-workout changes are **session-only** — only the Settings field
+persists across reloads. While a rest runs, a dock shows the countdown with
+**Stop** (the floating button is hidden); completing another set replaces a
+running rest.
 
 ### C2. Switch weight units
 Settings → **kg** / **lb**. Values convert live in the set rows; stored values
