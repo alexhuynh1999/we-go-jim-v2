@@ -73,6 +73,9 @@
   // Abandon confirmation dialog
   let showAbandonConfirm = $state(false);
 
+  // Cancel-in-session confirmation dialog
+  let showCancelConfirm = $state(false);
+
   // Derived: is there an active workout (including resumable)?
   let workoutActive = $derived(
     workoutPhase === "session" ||
@@ -384,6 +387,23 @@
     previewTemplate = null;
   }
 
+  // Cancel the active workout: discard it without saving anything to history.
+  async function handleConfirmCancelWorkout() {
+    const id = machine.session?.id;
+    if (id) {
+      try {
+        await sessionPersistence.abandon(id);
+      } catch (e) {
+        console.error("Failed to cancel session:", e);
+      }
+    }
+    machine = sessionReducer(machine, { type: "ABANDON_SESSION" });
+    resumableSession = null;
+    showCancelConfirm = false;
+    workoutPhase = "idle";
+    loadDashboardData();
+  }
+
   function handlePillClick() {
     if (workoutPhase === "session" || workoutPhase === "summary") return;
     if (resumeWorkout()) return;
@@ -403,13 +423,17 @@
   {/if}
 
   <!-- Main content area -->
-  <main class="main-content">
+  <main
+    class="main-content"
+    class:no-tabbar={workoutPhase === "session" || workoutPhase === "summary"}
+  >
     {#if workoutPhase === "session" || workoutPhase === "summary"}
       {#if machine.session}
         <SessionView
           session={machine.session}
           onUpdateSession={updateSession}
           onFinish={handleFinishWorkout}
+          onCancel={() => (showCancelConfirm = true)}
         />
       {/if}
     {:else if showTemplatePreview && previewTemplate}
@@ -502,6 +526,40 @@
     </div>
   {/if}
 
+  <!-- Cancel workout confirmation (discards without saving) -->
+  {#if showCancelConfirm}
+    <div
+      class="abandon-overlay"
+      onclick={(e) => e.target === e.currentTarget && (showCancelConfirm = false)}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Cancel workout confirmation"
+      tabindex="-1"
+      onkeydown={(e) => e.key === 'Escape' && (showCancelConfirm = false)}
+    >
+      <div class="abandon-sheet">
+        <div class="abandon-icon-wrap">
+          <span class="material-symbols-outlined abandon-icon">delete</span>
+        </div>
+        <h3 class="abandon-title">Cancel Workout?</h3>
+        <p class="abandon-desc">
+          This ends your workout immediately. Nothing you've entered will be saved.
+        </p>
+        <div class="abandon-actions">
+          <button
+            class="abandon-btn abandon-btn--secondary"
+            onclick={() => (showCancelConfirm = false)}
+          >
+            Keep Training
+          </button>
+          <button class="abandon-btn abandon-btn--danger" onclick={handleConfirmCancelWorkout}>
+            Cancel Workout
+          </button>
+        </div>
+      </div>
+    </div>
+  {/if}
+
   <!-- Bottom tab bar -->
   {#if !subPage && workoutPhase !== "session" && workoutPhase !== "summary" && !showTemplatePreview}
     <div class="tab-bar" role="tablist">
@@ -558,6 +616,12 @@
        add ~5px so content never hides behind it, then the device inset. */
     padding-bottom: calc(72px + var(--safe-bottom));
     padding-top: env(safe-area-inset-top, 0px);
+  }
+
+  /* During a session/summary the tab bar is hidden, so drop the reservation
+     it would otherwise leave below the sticky footer. */
+  .main-content.no-tabbar {
+    padding-bottom: var(--safe-bottom);
   }
 
   .tab-bar {

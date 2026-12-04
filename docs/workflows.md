@@ -17,7 +17,8 @@ The default path when the user just walked into the gym and has no plan.
 3. For each exercise tap **Add Set** (quick workouts start with zero sets).
 4. Type weight × reps per set (or accept the greyed-out last-session values) and
    tap the ✓ to complete the set.
-5. Rest timer bar appears for the completed set and counts down.
+5. Tapping a set's ✓ auto-starts a rest; the countdown dock appears at the
+   bottom (see C1).
 6. **Finish Workout** → optionally rename → **Done**.
 
 Done: session saved, History shows the new card, Home stats/last-workout update.
@@ -161,6 +162,9 @@ resets settings to defaults. **Fixed in #47.**
 - **One exercise only** — up/down reorder buttons are correctly hidden.
 - **Abandon a workout** — Start while a session is live → **Abandon Workout**
   discards the resumable session and drops into the picker.
+- **Cancel a workout** — Session view → swipe up on the bottom bar → **Cancel
+  Workout** → confirm **Cancel Workout** discards the in-progress session without
+  saving anything and returns to Home.
 
 ---
 
