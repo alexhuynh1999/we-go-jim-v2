@@ -11,4 +11,9 @@
   } = $props();
 </script>
 
-<ExerciseSearchList {addedIds} {onAdd} />
+<ExerciseSearchList
+  {addedIds}
+  {onAdd}
+  showCustomBadge={false}
+  showLoading={false}
+/>

@@ -6,9 +6,13 @@
   let {
     addedIds = new Set<string>(),
     onAdd = (_exercise: Exercise) => {},
+    showCustomBadge = true,
+    showLoading = true,
   }: {
     addedIds?: Set<string>;
     onAdd?: (exercise: Exercise) => void;
+    showCustomBadge?: boolean;
+    showLoading?: boolean;
   } = $props();
 
   let exercises = $state<Exercise[]>([]);
@@ -42,10 +46,10 @@
 </div>
 
 <div class="exercise-list">
-  {#if loading}
+  {#if loading && showLoading}
     <div class="loading">Loading exercises…</div>
   {:else}
-    {#each filteredExercises as exercise (exercise.id)}
+    {#each filteredExercises as exercise}
       <button
         class="exercise-item"
         class:added={addedIds.has(exercise.id)}
@@ -55,7 +59,7 @@
           <span class="exercise-item-name">{exercise.name}</span>
           <span class="exercise-item-meta">
             {exercise.muscleGroups.join(", ")} · {exercise.equipment.join(", ")}
-            {#if exercise.source === "user"}
+            {#if showCustomBadge && exercise.source === "user"}
               <span class="custom-badge">Custom</span>
             {/if}
           </span>
@@ -67,15 +71,15 @@
         {/if}
       </button>
     {/each}
+
+    {#if filteredExercises.length === 0}
+      <div class="no-results">
+        <span class="material-symbols-outlined no-results-icon">search_off</span>
+        <p>No exercises found for "{search}"</p>
+      </div>
+    {/if}
   {/if}
 </div>
-
-{#if !loading && filteredExercises.length === 0}
-  <div class="no-results">
-    <span class="material-symbols-outlined no-results-icon">search_off</span>
-    <p>No exercises found for "{search}"</p>
-  </div>
-{/if}
 
 <style>
   .search-wrap {
@@ -84,7 +88,6 @@
     gap: 8px;
     padding: 12px 20px;
     border-bottom: 1px solid var(--outline-variant, #c3c8c1);
-    flex-shrink: 0;
   }
 
   .search-icon {

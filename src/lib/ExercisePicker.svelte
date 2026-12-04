@@ -58,7 +58,6 @@
     justify-content: space-between;
     padding: 20px 20px 12px;
     border-bottom: 1px solid var(--outline-variant, #c3c8c1);
-    flex-shrink: 0;
   }
 
   .picker-title {

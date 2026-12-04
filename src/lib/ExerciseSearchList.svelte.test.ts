@@ -96,7 +96,7 @@ describe("ExerciseSearchList", () => {
     expect(added[0]!.querySelector(".added-check")).toBeTruthy();
   });
 
-  it("shows a Custom badge for user exercises", async () => {
+  it("shows a Custom badge for Custom Exercises by default", async () => {
     await saveCustomExercise(custom());
     const { container } = render(ExerciseSearchList, { props: { onAdd: vi.fn() } });
     await waitFor(() =>
@@ -107,5 +107,20 @@ describe("ExerciseSearchList", () => {
       r.textContent?.includes("Zercher Squat"),
     )!;
     expect(row.querySelector(".custom-badge")).toBeTruthy();
+  });
+
+  it("hides the Custom badge when showCustomBadge is false", async () => {
+    await saveCustomExercise(custom());
+    const { container } = render(ExerciseSearchList, {
+      props: { onAdd: vi.fn(), showCustomBadge: false },
+    });
+    await waitFor(() =>
+      expect(names(container)).toContain("Zercher Squat"),
+    );
+
+    const row = [...container.querySelectorAll(".exercise-item")].find((r) =>
+      r.textContent?.includes("Zercher Squat"),
+    )!;
+    expect(row.querySelector(".custom-badge")).toBeNull();
   });
 });
